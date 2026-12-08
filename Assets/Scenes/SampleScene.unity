@@ -33501,8 +33501,10 @@ MonoBehaviour:
   energy: 100
   food: 100
   money: 60
-  foodLossPerSecond: 0.5
-  starvingEnergyLossPerSecond: 1
+  foodLossPerGameMinute: 0.5
+  starvingEnergyLossPerGameMinute: 1
+  tiredBelow: 25
+  tiredSpeed: 0.6
   cheatMoney: 100
 --- !u!4 &1182292987
 Transform:
@@ -33531,7 +33533,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 16be1ae02c6df1447b38bad705cf6460, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameClock
-  gameMinutesPerSecond: 1
+  gameMinutesPerSecond: 0.4
   startHour: 8
 --- !u!1001 &1185948388
 PrefabInstance:
@@ -48387,6 +48389,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 241681369}
     m_Modifications:
+    - target: {fileID: 117186764076034028, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 0.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 604232240131450666, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 0.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 1133061473128441232, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 0.45
+      objectReference: {fileID: 0}
     - target: {fileID: 1140028714762525086, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
       propertyPath: m_LocalPosition.x
       value: -30
@@ -48428,6 +48442,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3767425045199902431, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 0.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 3950007072004377481, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
       propertyPath: dirtiness
       value: 0.45
       objectReference: {fileID: 0}
@@ -49164,6 +49182,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 241681369}
     m_Modifications:
+    - target: {fileID: 117186764076034028, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 1.35
+      objectReference: {fileID: 0}
+    - target: {fileID: 604232240131450666, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 1.35
+      objectReference: {fileID: 0}
+    - target: {fileID: 1133061473128441232, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 1.35
+      objectReference: {fileID: 0}
     - target: {fileID: 1140028714762525086, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
       propertyPath: m_LocalPosition.x
       value: -44
@@ -49205,6 +49235,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3767425045199902431, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 1.35
+      objectReference: {fileID: 0}
+    - target: {fileID: 3950007072004377481, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
       propertyPath: dirtiness
       value: 1.35
       objectReference: {fileID: 0}
@@ -53520,6 +53554,8 @@ MonoBehaviour:
   openHour: 8
   closeHour: 20
   lateHours: 1
+  passOutBill: 30
+  breakfast: 50
   storageDesk: {fileID: 791971463}
   garageStorageDesk: {fileID: 1299223522}
   garageStorageShelf: {fileID: 790923181}
@@ -62661,7 +62697,6 @@ MonoBehaviour:
   sidewalkZ: -5.4
   sidewalkHeight: 0.23
   doorZ: -9.3
-  garageBonus: 0.25
 --- !u!4 &1911263393
 Transform:
   m_ObjectHideFlags: 0
@@ -66455,6 +66490,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 241681369}
     m_Modifications:
+    - target: {fileID: 117186764076034028, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 604232240131450666, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 1133061473128441232, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 0.8
+      objectReference: {fileID: 0}
     - target: {fileID: 1140028714762525086, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
       propertyPath: m_LocalPosition.x
       value: -23.5
@@ -66496,6 +66543,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3767425045199902431, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
+      propertyPath: dirtiness
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 3950007072004377481, guid: 3b1aee8a10e40ab4b921dd3f5927063f, type: 3}
       propertyPath: dirtiness
       value: 0.8
       objectReference: {fileID: 0}
