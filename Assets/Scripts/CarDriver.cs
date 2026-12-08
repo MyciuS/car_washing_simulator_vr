@@ -12,6 +12,7 @@ public class CarDriver : MonoBehaviour
 {
     public float speed = 3.5f;          // meters per second at full speed
     public float reverseSpeed = 1.6f;
+    // Measured from the wheel model when the car starts (this is only used if it has no wheels).
     public float wheelRadius = 0.31f;
     public float maxSteerAngle = 30f;
     // How fast the car can turn (degrees a second): it slows down for tight turns so it stays on its path.
@@ -51,6 +52,8 @@ public class CarDriver : MonoBehaviour
             if (child == transform || !child.name.Contains("Wheel") || child.GetComponent<MeshFilter>() == null)
                 continue;
             wheels.Add(child);
+            if (wheels.Count == 1)
+                wheelRadius = child.GetComponent<MeshFilter>().sharedMesh.bounds.extents.y * child.lossyScale.y;
             if (!child.name.Contains("Front"))
                 continue;
             Transform pivot = new GameObject(child.name + " Steering").transform;

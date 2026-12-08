@@ -201,6 +201,7 @@ public class DayCycle : MonoBehaviour
                 customer.NewDay();
         if (GarageManager.Instance != null)
             GarageManager.Instance.ReleaseAll();
+        GardenHose.HangAllUp();
         if (playerRig != null)
         {
             var body = playerRig.GetComponent<CharacterController>();

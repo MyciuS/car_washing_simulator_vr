@@ -36,6 +36,8 @@ public class WristWatch : MonoBehaviour
 
     [Header("Wallet page")]
     public TextMeshProUGUI moneyText;
+    // The next goal (or the closing time warning), under the money. Wraps onto more lines if it's long.
+    public TextMeshProUGUI goalText;
 
     int currentPage;
 
@@ -84,7 +86,8 @@ public class WristWatch : MonoBehaviour
         // Near closing time the watch says so; the rest of the day it shows the next goal.
         string status = DayCycle.Instance != null ? DayCycle.Instance.StatusLine : null;
         string note = status != null ? "<color=#FFB74D>" + status + "</color>" : "Next: " + Progression.NextGoal(playerStats.money);
-        moneyText.text = "$" + playerStats.money + "\n<size=32%>" + note + "</size>";
+        moneyText.text = "$" + playerStats.money;
+        goalText.text = note;
     }
 
     // Shows one page, hides the others, and highlights its dot.
