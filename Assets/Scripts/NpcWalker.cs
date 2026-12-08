@@ -21,6 +21,8 @@ public class NpcWalker : MonoBehaviour
 
     Transform playerHead;
     int nextPoint;
+    int routeDirection = 1;
+    float resumeRouteAt;
     bool standingStill;
     bool goingSomewhere;
     Vector3 destination;
@@ -31,7 +33,8 @@ public class NpcWalker : MonoBehaviour
 
     // True once a GoTo walk has reached its destination.
     public bool HasArrived { get; private set; }
-    public bool IsMoving { get; private set; }
+    public float MoveSpeed { get; private set; }
+    public bool IsMoving => MoveSpeed > 0.01f;
 
     void OnEnable()
     {
@@ -40,7 +43,7 @@ public class NpcWalker : MonoBehaviour
 
     void OnDisable()
     {
-        IsMoving = false;
+        MoveSpeed = 0f;
         allWalkers.Remove(this);
     }
 
@@ -48,8 +51,7 @@ public class NpcWalker : MonoBehaviour
     {
         if (Camera.main != null)
             playerHead = Camera.main.transform;
-        if (route != null && route.Count > 0)
-            nextPoint = route.NextPointFrom(transform.position);
+        JoinRoute();
     }
 
     // Walk along the route again, starting from the closest point of it.
@@ -58,8 +60,16 @@ public class NpcWalker : MonoBehaviour
         standingStill = false;
         goingSomewhere = false;
         faceTowards = null;
+        JoinRoute();
+    }
+
+    void JoinRoute()
+    {
+        resumeRouteAt = 0f;
+        blockedTime = 0f;
+        goAroundUntil = 0f;
         if (route != null && route.Count > 0)
-            nextPoint = route.NextPointFrom(transform.position);
+            nextPoint = route.NextPointFrom(transform.position, transform.forward, out routeDirection);
     }
 
     // Walk straight to a place and stop there.
@@ -70,6 +80,8 @@ public class NpcWalker : MonoBehaviour
         HasArrived = false;
         destination = place;
         faceTowards = null;
+        blockedTime = 0f;
+        goAroundUntil = 0f;
     }
 
     // Stop walking and stand where it is.
@@ -86,7 +98,7 @@ public class NpcWalker : MonoBehaviour
 
     void Update()
     {
-        IsMoving = false;
+        MoveSpeed = 0f;
         if (standingStill || HasArrived && goingSomewhere)
         {
             if (faceTowards.HasValue)
@@ -101,31 +113,34 @@ public class NpcWalker : MonoBehaviour
         }
         else
         {
-            if (route == null || route.Count == 0)
+            if (route == null || route.Count == 0 || Time.time < resumeRouteAt)
                 return;
             target = route.GetPoint(nextPoint);
         }
 
         Vector3 toTarget = target - transform.position;
         toTarget.y = 0f;
-        if (toTarget.magnitude < 0.3f)
+        float distance = toTarget.magnitude;
+        if (distance < 0.3f)
         {
             if (goingSomewhere)
                 HasArrived = true;
             else
-                nextPoint = (nextPoint + 1) % route.Count;
+                AdvanceRoute();
             return;
         }
 
         // Someone has been in the way for a while: walk around them, a bit to the right.
-        Vector3 heading = Time.time < goAroundUntil ? Quaternion.Euler(0f, 70f, 0f) * toTarget : toTarget;
+        bool retracing = route != null && route.retrace && !goingSomewhere;
+        float bypassAngle = retracing ? 35f : 70f;
+        Vector3 heading = Time.time < goAroundUntil ? Quaternion.Euler(0f, bypassAngle, 0f) * toTarget : toTarget;
         TurnTowards(heading);
 
         bool blocked = SomeoneInTheWay();
         if (blocked)
         {
             // Someone is standing where we want to stop: close enough.
-            if (goingSomewhere && toTarget.magnitude < 1.5f)
+            if (goingSomewhere && distance < 1.5f)
             {
                 HasArrived = true;
                 return;
@@ -133,7 +148,7 @@ public class NpcWalker : MonoBehaviour
             blockedTime += Time.deltaTime;
             if (blockedTime > 1f)
             {
-                goAroundUntil = Time.time + 1.2f;
+                goAroundUntil = Time.time + (retracing ? 0.7f : 1.2f);
                 blockedTime = 0f;
             }
         }
@@ -143,12 +158,37 @@ public class NpcWalker : MonoBehaviour
         }
 
         // Walk only roughly in the direction we face (no walking sideways), and not into anyone.
-        if (Vector3.Angle(transform.forward, heading) < 45f && !blocked)
+        float turnAngle = Vector3.Angle(transform.forward, heading);
+        if (turnAngle < 45f && !blocked && Time.deltaTime > 0f)
         {
-            Vector3 step = transform.forward * Mathf.Min(walkSpeed * Time.deltaTime, toTarget.magnitude);
+            float speed = retracing ? walkSpeed * Mathf.Lerp(0.42f, 1f, 1f - turnAngle / 45f) : walkSpeed;
+            if (retracing && (nextPoint == 0 || nextPoint == route.Count - 1))
+                speed *= Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(0.3f, 1.3f, distance));
+            Vector3 step = transform.forward * Mathf.Min(speed * Time.deltaTime, distance);
             transform.position = OnGround(transform.position + step);
-            IsMoving = step.sqrMagnitude > 0f;
+            MoveSpeed = step.magnitude / Time.deltaTime;
         }
+    }
+
+    void AdvanceRoute()
+    {
+        if (!route.retrace)
+        {
+            nextPoint = (nextPoint + 1) % route.Count;
+            return;
+        }
+
+        if (route.Count < 2)
+            return;
+
+        int next = nextPoint + routeDirection;
+        if (next < 0 || next >= route.Count)
+        {
+            routeDirection = -routeDirection;
+            resumeRouteAt = Time.time + route.endpointPause;
+            next = nextPoint + routeDirection;
+        }
+        nextPoint = next;
     }
 
     void TurnTowards(Vector3 direction)
