@@ -14,11 +14,16 @@ public class CarToWash : MonoBehaviour
     public TextMeshPro label;
 
     DirtySurface[] surfaces;
+    // How dirty each part normally gets (its DirtySurface.dirtiness as set up in the scene).
+    float[] usualDirtiness;
     Transform playerHead;
 
     void Awake()
     {
         surfaces = GetComponentsInChildren<DirtySurface>();
+        usualDirtiness = new float[surfaces.Length];
+        for (int i = 0; i < surfaces.Length; i++)
+            usualDirtiness[i] = surfaces[i].dirtiness;
         if (label != null)
             label.gameObject.SetActive(false);
     }
@@ -84,12 +89,22 @@ public class CarToWash : MonoBehaviour
             label.gameObject.SetActive(false);
     }
 
-    // A new day: the whole car is dirty again.
-    public void MakeDirtyAgain()
+    // A new day: the whole car is dirty again. level = how dirty compared to usual
+    // (0.7 = a bit dirty, 1 = usual, 1.35 = really muddy; see NpcCustomer).
+    public void MakeDirtyAgain(float level = 1f)
     {
-        foreach (DirtySurface surface in surfaces)
-            surface.MakeDirtyAgain();
+        for (int i = 0; i < surfaces.Length; i++)
+        {
+            surfaces[i].dirtiness = usualDirtiness[i] * level;
+            surfaces[i].MakeDirtyAgain();
+        }
         HideLabel();
+    }
+
+    // How much of the car is polished (0..1), see DirtySurface.Stats.shiny.
+    public float GetShine()
+    {
+        return GetStats().shiny;
     }
 
     // The label always turns to face the player, so it can be read from anywhere.

@@ -23,6 +23,8 @@ public static class SaveGame
         public bool garageOwned;
         public int carsWashed;
         public int carsWashedInGarage;
+        public int shineTips;
+        public bool won;
         public List<string> bought = new List<string>();
         public List<Item> items = new List<Item>();
 
@@ -79,6 +81,8 @@ public static class SaveGame
         data.garageOwned = GarageManager.Instance != null && GarageManager.Instance.Owned;
         data.carsWashed = Progression.CarsWashed;
         data.carsWashedInGarage = Progression.CarsWashedInGarage;
+        data.shineTips = Progression.ShineTips;
+        data.won = Progression.Won;
         data.bought.AddRange(Progression.BoughtNames);
 
         GarageManager garage = GarageManager.Instance;
@@ -117,7 +121,7 @@ public static class SaveGame
         }
         if (GameClock.Instance != null)
             GameClock.Instance.SetTotalMinutes(data.totalMinutes);
-        Progression.Restore(data.carsWashed, data.carsWashedInGarage, data.bought);
+        Progression.Restore(data.carsWashed, data.carsWashedInGarage, data.shineTips, data.won, data.bought);
         if (data.garageOwned && GarageManager.Instance != null)
             GarageManager.Instance.Unlock(true);
 
@@ -155,6 +159,9 @@ public static class SaveGame
         foreach (GameObject copy in copies)
             if (!PutOnDesk(copy, desks) && !PileOnDesk(copy, desks))
                 PutOnDesk(copy, desks, true);
+        // Today's customers (how dirty their cars are, what they want) depend on the day.
+        foreach (NpcCustomer customer in UnityEngine.Object.FindObjectsByType<NpcCustomer>())
+            customer.NewDay();
         DayCycle.Instance?.DayStarted();
         return true;
     }

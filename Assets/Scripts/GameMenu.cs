@@ -202,24 +202,44 @@ public class GameMenu : MonoBehaviour
     public void ShowPauseMenu()
     {
         pauseMenu = true;
-        Open("Paused", "Day " + (GameClock.Instance != null ? GameClock.Instance.Day + ", " + GameClock.Instance.TimeText : ""), new List<Option>
+        var list = new List<Option>
         {
             new Option { label = "Resume", chosen = Close },
             new Option { label = "Save", chosen = () => { SaveGame.Save(); bodyText.text = "<color=#7CFC7C>Saved!</color>"; } },
-            new Option { label = "Main menu", chosen = () => { SaveGame.Save(); Reload(); } },
-            new Option { label = "Save and quit", chosen = () => { SaveGame.Save(); Quit(); } },
+        };
+        // Go to bed early (not in the middle of a job).
+        DayCycle days = DayCycle.Instance;
+        if (days != null && days.CanSleep)
+            list.Add(new Option { label = "Go to sleep (end the day)", chosen = days.SleepNow });
+        list.Add(new Option { label = "Main menu", chosen = () => { SaveGame.Save(); Reload(); } });
+        list.Add(new Option { label = "Save and quit", chosen = () => { SaveGame.Save(); Quit(); } });
+        Open("Paused", "Day " + (GameClock.Instance != null ? GameClock.Instance.Day + ", " + GameClock.Instance.TimeText : ""), list);
+    }
+
+    // The final goal is reached (see Progression): well done, and the game goes on.
+    public void ShowWin(int day, int cars, int money)
+    {
+        pauseMenu = false;
+        if (Sfx.Lib != null)
+            Sfx.PlayAtPlayer(Sfx.Lib.unlock, 0.9f);
+        Open("You did it!", "The best car wash in town!\n"
+                            + "Cars washed: <b>" + cars + "</b> in <b>" + day + "</b> days\n"
+                            + "Money: <b>$" + money + "</b>\n"
+                            + "<size=75%><color=#9FB7C8>Keep playing as long as you like.</color></size>", new List<Option>
+        {
+            new Option { label = "Keep playing", chosen = Close },
         });
     }
 
-    public void ShowDaySummary(int day, int cars, int earned, int spent, int money)
+    public void ShowDaySummary(int day, int cars, int earned, int spent, int money, string title = null, string note = null)
     {
         pauseMenu = false;
-        string body = "Cars washed: <b>" + cars + "</b>\n"
-                      + "Earned: <color=#7CFC7C>$" + earned + "</color>\n"
-                      + "Spent: <color=#FF8A80>$" + spent + "</color>\n"
+        string body = (note != null ? "<color=#FFB74D>" + note + "</color>\n" : "")
+                      + "Cars washed: <b>" + cars + "</b>\n"
+                      + "Earned: <color=#7CFC7C>$" + earned + "</color>   Spent: <color=#FF8A80>$" + spent + "</color>\n"
                       + "Money now: <b>$" + money + "</b>\n"
                       + "<size=75%><color=#9FB7C8>Next: " + Progression.NextGoal(money) + "</color></size>";
-        Open("Day " + day + " is over", body, new List<Option>
+        Open(title ?? "Day " + day + " is over", body, new List<Option>
         {
             new Option { label = "Sleep and start day " + (day + 1), chosen = () => { DayCycle.Instance.StartNextDay(); Close(); } },
             new Option { label = "Sleep, save and quit", chosen = () => { DayCycle.Instance.StartNextDay(); Quit(); } },
@@ -306,6 +326,9 @@ public class GameMenu : MonoBehaviour
     void Redraw()
     {
         var text = new System.Text.StringBuilder();
+        // Four choices fit; more are drawn smaller so they don't run into the footer.
+        if (options.Count > 4)
+            text.Append("<size=" + (400 / options.Count) + "%>");
         for (int i = 0; i < options.Count; i++)
         {
             if (i > 0)
