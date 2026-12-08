@@ -53022,7 +53022,6 @@ GameObject:
   - component: {fileID: 1815318737}
   - component: {fileID: 1815318736}
   - component: {fileID: 1815318738}
-  - component: {fileID: 9600000101}
   m_Layer: 0
   m_Name: Directional Light
   m_TagString: Untagged
@@ -53139,18 +53138,6 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
---- !u!114 &9600000101
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1815318735}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7967b717647549eba36f7d9bb7e4478a, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::DayNightLighting
 --- !u!1001 &1816244434
 PrefabInstance:
   m_ObjectHideFlags: 0
