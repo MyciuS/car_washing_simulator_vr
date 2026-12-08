@@ -8,6 +8,16 @@ public class NpcStreetPopulation : MonoBehaviour
     public NpcRoute yardRoute;
     [Min(0.1f)] public float yardWalkSpeed = 0.8f;
 
+    [System.Serializable]
+    struct Outfit
+    {
+        public Material hoodie;
+        public Material trousers;
+        public Material cap;
+    }
+
+    [SerializeField] Outfit[] outfits = System.Array.Empty<Outfit>();
+
     void Start()
     {
         if (template == null || template.route == null || template.route.Count < 2)
@@ -38,6 +48,7 @@ public class NpcStreetPopulation : MonoBehaviour
                 var life = neighbour.GetComponent<NpcStreetLife>();
                 if (life != null) life.enabled = false;
                 neighbour.gameObject.AddComponent<NpcSeatedIdle>().seat = seatedSpot;
+                if (i != 0) Dress(neighbour, i);
                 continue;
             }
 
@@ -63,6 +74,8 @@ public class NpcStreetPopulation : MonoBehaviour
             Vector3 position = Vector3.Lerp(a, b, segmentLength > 0f ? distance / segmentLength : 0f);
             SpawnWalker(i, route, position, b - a);
         }
+        // Clones inherit the template's default outfit before it receives its own colors.
+        Dress(template, 0);
     }
 
     void SpawnWalker(int index, NpcRoute route, Vector3 position, Vector3 forward)
@@ -83,6 +96,24 @@ public class NpcStreetPopulation : MonoBehaviour
         Animator animator = walker.GetComponent<Animator>();
         if (animator != null && animator.runtimeAnimatorController != null)
             animator.Play(0, 0, Random.value);
+        if (index != 0) Dress(walker, index);
+    }
+
+    void Dress(NpcWalker walker, int index)
+    {
+        if (outfits.Length == 0) return;
+        Outfit outfit = outfits[index % outfits.Length];
+        foreach (var renderer in walker.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            Material material = renderer.name switch
+            {
+                "Shirt" => outfit.hoodie,
+                "Pants" => outfit.trousers,
+                "Hair" => outfit.cap,
+                _ => null
+            };
+            if (material != null) renderer.sharedMaterial = material;
+        }
     }
 
     static float SegmentLength(NpcRoute route, int index)
