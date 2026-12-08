@@ -84,6 +84,14 @@ public class CarToWash : MonoBehaviour
             label.gameObject.SetActive(false);
     }
 
+    // A new day: the whole car is dirty again.
+    public void MakeDirtyAgain()
+    {
+        foreach (DirtySurface surface in surfaces)
+            surface.MakeDirtyAgain();
+        HideLabel();
+    }
+
     // The label always turns to face the player, so it can be read from anywhere.
     void LateUpdate()
     {

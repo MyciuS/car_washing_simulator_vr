@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // The garage the player can buy. Until then its door is shut with a "For sale" sign and a key on it:
-// grab the key to buy it (it is a ShopItem). Buying it opens the door, turns the lights on and puts a full
-// set of tools inside. From then on, customers drive their car into the garage to have it washed
+// grab the key to buy it (it is a ShopItem). Buying it opens the door, turns the lights on and shows the
+// workbench (with a sponge and a bucket; better tools are bought in the shop, and a saved game puts them
+// on the bench). From then on, customers drive their car into the garage to have it washed
 // (NpcCustomer asks for a place with TryReserve, and gets the way in / out from RouteIn / RouteOut).
 // Put this on the "Garage" object and fill in the fields.
 public class GarageManager : MonoBehaviour
@@ -24,7 +25,7 @@ public class GarageManager : MonoBehaviour
     public Light[] lights;
     public Renderer[] lightPanels;
     public Material panelOn, panelOff;
-    // Tools that appear in the garage once it is bought (inactive until then).
+    // The workbench and basic tools that appear in the garage once it is bought (inactive until then).
     public GameObject equipment;
 
     [Header("Cars")]
@@ -64,6 +65,12 @@ public class GarageManager : MonoBehaviour
 
     public void Unlock()
     {
+        Unlock(false);
+    }
+
+    // quiet = loading a saved game: no sounds or message, the door is simply open already.
+    public void Unlock(bool quiet)
+    {
         if (Owned)
             return;
         Owned = true;
@@ -72,6 +79,14 @@ public class GarageManager : MonoBehaviour
         SetLights(true);
         if (equipment != null)
             equipment.SetActive(true);
+        if (quiet)
+        {
+            if (door != null)
+                door.gameObject.SetActive(false);
+            if (key != null)
+                key.gameObject.SetActive(false);
+            return;
+        }
         if (Sfx.Lib != null)
         {
             Sfx.PlayAtPlayer(Sfx.Lib.unlock, 0.9f);
@@ -127,6 +142,12 @@ public class GarageManager : MonoBehaviour
     }
 
     // A customer asks to use the garage. Only one car at a time.
+    // Frees the garage whoever has it (a new day starts).
+    public void ReleaseAll()
+    {
+        reservedBy = null;
+    }
+
     public bool TryReserve(NpcCustomer customer)
     {
         if (!Owned || (reservedBy != null && reservedBy != customer))

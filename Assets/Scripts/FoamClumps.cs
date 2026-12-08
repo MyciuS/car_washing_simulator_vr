@@ -113,6 +113,16 @@ public class FoamClumps : MonoBehaviour
         soapChanged = true;
     }
 
+    // Removes all foam (the car starts a new day dirty and dry).
+    public void ClearAll()
+    {
+        mounds.Clear();
+        usedCells.Clear();
+        if (foam != null)
+            foam.Clear();
+        soapChanged = true;
+    }
+
     // Rebuild the drawn mounds from the soap under each one. Only runs when the soap changed.
     void LateUpdate()
     {

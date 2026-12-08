@@ -275,6 +275,7 @@ public class TutorialGuide : MonoBehaviour
     {
         if (current == steps.Count - 1)
         {
+            GameMenu.CameFromTutorial = true;
             SceneManager.LoadScene(gameScene);
             return;
         }

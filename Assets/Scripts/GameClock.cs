@@ -37,6 +37,15 @@ public class GameClock : MonoBehaviour
         TotalMinutes = startHour * 60f;
     }
 
+    // Jumps to a time (game minutes since the start of day 1).
+    public void SetTotalMinutes(float minutes)
+    {
+        TotalMinutes = minutes;
+    }
+
+    // The hour of the day, for example 14.5 = 14:30.
+    public float HourOfDay => (TotalMinutes % (24f * 60f)) / 60f;
+
     void Update()
     {
         TotalMinutes += Time.deltaTime * gameMinutesPerSecond;

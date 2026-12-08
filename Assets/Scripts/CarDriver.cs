@@ -57,6 +57,13 @@ public class CarDriver : MonoBehaviour
         IsDriving = true;
     }
 
+    // Stops where it is (without calling the "done" action).
+    public void Stop()
+    {
+        IsDriving = false;
+        whenDone = null;
+    }
+
     void Update()
     {
         if (engine != null)

@@ -27,7 +27,22 @@ public class SoapRefill : MonoBehaviour
     {
         grab = GetComponent<XRGrabInteractable>();
         if (levelText != null)
+        {
+            // A copy of a can (restocked, or loaded from a save) already has the "refills left" line: cut it off.
             labelStart = levelText.text;
+            int cut = labelStart.IndexOf(LevelLine);
+            if (cut >= 0)
+                labelStart = labelStart.Substring(0, cut);
+        }
+        UpdateLabel();
+    }
+
+    const string LevelLine = "\n<size=60%>";
+
+    // Sets how many refills are left (loading a saved game).
+    public void SetRefills(int count)
+    {
+        refills = Mathf.Max(0, count);
         UpdateLabel();
     }
 
@@ -75,6 +90,6 @@ public class SoapRefill : MonoBehaviour
     {
         if (levelText == null)
             return;
-        levelText.text = labelStart + (refills > 0 ? "\n<size=60%>" + refills + " refills left</size>" : "\n<size=60%><color=#FF6060>EMPTY</color></size>");
+        levelText.text = labelStart + LevelLine + (refills > 0 ? refills + (refills == 1 ? " refill left</size>" : " refills left</size>") : "<color=#FF6060>EMPTY</color></size>");
     }
 }

@@ -45,4 +45,10 @@ public class SprayHead : MonoBehaviour
     {
         soapLeft = tankSeconds;
     }
+
+    // Sets how full the tank is (0..1), when a saved game is loaded.
+    public void SetFullness(float fullness)
+    {
+        soapLeft = tankSeconds * Mathf.Clamp01(fullness);
+    }
 }

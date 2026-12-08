@@ -22,6 +22,18 @@ public static class Progression
         bought.Clear();
     }
 
+    public static IEnumerable<string> BoughtNames => bought;
+
+    // Back to how it was in a saved game.
+    public static void Restore(int carsWashed, int carsWashedInGarage, IEnumerable<string> boughtNames)
+    {
+        CarsWashed = carsWashed;
+        CarsWashedInGarage = carsWashedInGarage;
+        bought.Clear();
+        foreach (string name in boughtNames)
+            bought.Add(name);
+    }
+
     public static void Bought(string itemName)
     {
         bought.Add(itemName);

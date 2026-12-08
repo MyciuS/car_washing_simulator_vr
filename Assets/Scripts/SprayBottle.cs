@@ -29,6 +29,12 @@ public class SprayBottle : MonoBehaviour
     // How full the bottle is (1 = full, 0 = empty).
     public float Fullness => sprayTime > 0f ? secondsLeft / sprayTime : 0f;
 
+    // Sets how full the bottle is (0..1), when a saved game is loaded.
+    public void SetFullness(float fullness)
+    {
+        secondsLeft = sprayTime * Mathf.Clamp01(fullness);
+    }
+
     void Awake()
     {
         grab = GetComponent<XRGrabInteractable>();

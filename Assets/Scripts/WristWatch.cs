@@ -81,7 +81,10 @@ public class WristWatch : MonoBehaviour
         foodText.text = Mathf.RoundToInt(playerStats.food) + "%";
 
         // Wallet page
-        moneyText.text = "$" + playerStats.money + "\n<size=32%>Next: " + Progression.NextGoal(playerStats.money) + "</size>";
+        // Near closing time the watch says so; the rest of the day it shows the next goal.
+        string status = DayCycle.Instance != null ? DayCycle.Instance.StatusLine : null;
+        string note = status != null ? "<color=#FFB74D>" + status + "</color>" : "Next: " + Progression.NextGoal(playerStats.money);
+        moneyText.text = "$" + playerStats.money + "\n<size=32%>" + note + "</size>";
     }
 
     // Shows one page, hides the others, and highlights its dot.

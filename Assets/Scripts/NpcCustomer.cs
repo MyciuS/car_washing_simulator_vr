@@ -93,9 +93,12 @@ public class NpcCustomer : MonoBehaviour
         Say(null);
     }
 
+    // True while this customer has a job going (the player said yes and it is not finished yet).
+    public bool IsBusy => state != State.Walking && state != State.Offering;
+
     void Update()
     {
-        if (playerHead == null || car == null)
+        if (playerHead == null || car == null || GameMenu.IsOpen)
             return;
         bool talkPressed = talkButton.action != null && talkButton.action.WasPressedThisFrame();
 
@@ -103,7 +106,9 @@ public class NpcCustomer : MonoBehaviour
         {
             case State.Walking:
                 // Ask the player, if they come close, the car still needs a wash and they didn't just say no.
-                if (!carWashed && Time.time >= dontAskUntil && PlayerIsClose())
+                // (After closing time, nobody asks: see DayCycle.)
+                bool open = DayCycle.Instance == null || DayCycle.Instance.TakingJobs;
+                if (open && !carWashed && Time.time >= dontAskUntil && PlayerIsClose())
                 {
                     state = State.Offering;
                     walker.StandStill();
@@ -271,6 +276,31 @@ public class NpcCustomer : MonoBehaviour
             state = State.Walking;
             walker.FollowRoute();
         }));
+    }
+
+    // A new day starts: whatever happened, the car is back in its spot and dirty again,
+    // and the owner walks around and asks for a wash again.
+    public void NewDay()
+    {
+        if (driver != null)
+            driver.Stop();
+        // The car left its spot (on the way to, in, or coming back from the garage).
+        if (inGarage || state == State.DrivingToGarage || state == State.DrivingHome)
+            car.transform.SetPositionAndRotation(homePosition, homeRotation);
+        if (GarageManager.Instance != null)
+            GarageManager.Instance.Release(this);
+        useGarage = false;
+        inGarage = false;
+        carWashed = false;
+        dontAskUntil = 0f;
+        car.MakeDirtyAgain();
+        if (state != State.Walking)
+            transform.position = car.ownerWaitSpot.position;
+        SetVisible(true);
+        walker.enabled = true;
+        state = State.Walking;
+        walker.FollowRoute();
+        Say(null);
     }
 
     // Hides the NPC while it sits in the car (the speech bubble is handled by Say).

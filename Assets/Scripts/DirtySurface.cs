@@ -151,6 +151,20 @@ public class DirtySurface : MonoBehaviour
         foamClumps = GetComponent<FoamClumps>();
     }
 
+    // A new day: the car is dirty again, dry, without soap or shine (the owner drove it around).
+    public void MakeDirtyAgain()
+    {
+        if (looseDirt == null)
+            return; // not set up yet (Start has not run): it starts dirty anyway
+        startingDirt = 0f;
+        soapMoved.Clear();
+        soapMayRun = false;
+        MakeStartingDirt(dirtMask != null ? ReadTexture(dirtMask) : null);
+        if (foamClumps != null)
+            foamClumps.ClearAll();
+        textureChanged = true;
+    }
+
     // Picks the texture size from how many meters of the model one full texture covers,
     // across (u) and up (v). A flat 4.2 m x 0.8 m side gets 336 x 64 pixels.
     void ChooseTextureSize(Mesh mesh)

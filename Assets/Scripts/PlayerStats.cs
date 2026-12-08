@@ -15,6 +15,10 @@ public class PlayerStats : MonoBehaviour
     // How much energy is lost per second when starving.
     public float starvingEnergyLossPerSecond = 1f;
 
+    // Money earned and spent since the day started (for the end of day summary, see DayCycle).
+    public int EarnedToday { get; set; }
+    public int SpentToday { get; set; }
+
     void Update()
     {
         food -= foodLossPerSecond * Time.deltaTime;
@@ -35,6 +39,7 @@ public class PlayerStats : MonoBehaviour
     public void AddMoney(int amount)
     {
         money += amount;
+        EarnedToday += amount;
     }
 
     // Pays for something. Returns false (and takes nothing) if there isn't enough money.
@@ -43,6 +48,7 @@ public class PlayerStats : MonoBehaviour
         if (money < amount)
             return false;
         money -= amount;
+        SpentToday += amount;
         return true;
     }
 
