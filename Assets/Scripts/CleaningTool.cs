@@ -37,4 +37,6 @@ public class CleaningTool : ScriptableObject
     public float drying = 0f;
     // How much shine one hit adds to paint that is clean and dry (towel).
     public float polish = 0f;
+    // How much wax one hit puts on paint that is clean (Shine Wax). Detailing jobs want the car waxed.
+    public float wax = 0f;
 }

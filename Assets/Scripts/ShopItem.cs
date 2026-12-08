@@ -59,6 +59,12 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
             priceTag.text = TagText();
     }
 
+    // Makes this one the player's without paying (an item restored from a saved game).
+    public void MarkOwned()
+    {
+        IsBought = true;
+    }
+
     public string TagText()
     {
         return "<size=55%>" + itemName + "</size>\n<b>$" + price + "</b>";

@@ -390,8 +390,14 @@ MonoBehaviour:
   car: {fileID: 0}
   price: 40
   cleanEnough: 0.85
-  bonusTimeMinutes: 300
+  bonusMinutes: 5
   bonusShare: 0.5
+  tipShare: 0.4
+  fullShine: 0.6
+  detailingMinutes: 10
+  detailingPay: 2.2
+  pricePerDay: 0.1
+  cleanerPerDay: 0.01
   playerStats: {fileID: 0}
   talkButton:
     m_UseReference: 0

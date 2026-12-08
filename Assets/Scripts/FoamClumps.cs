@@ -52,6 +52,9 @@ public class FoamClumps : MonoBehaviour
         main.maxParticles = maxMounds;
         // Mounds are kept relative to the car, so they stay on it when the car drives away.
         main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        // The mounds' rotations are relative to the car too (with World they'd be turned by the car's
+        // own heading, and on a car that isn't facing north they stand on edge instead of lying flat).
+        foam.GetComponent<ParticleSystemRenderer>().alignment = ParticleSystemRenderSpace.Local;
         particles = new ParticleSystem.Particle[maxMounds];
         FitSpacingToSurface();
     }
@@ -110,6 +113,16 @@ public class FoamClumps : MonoBehaviour
     // Called by DirtySurface when soap was rinsed or changed color.
     public void SoapChanged()
     {
+        soapChanged = true;
+    }
+
+    // Removes all foam (the car starts a new day dirty and dry).
+    public void ClearAll()
+    {
+        mounds.Clear();
+        usedCells.Clear();
+        if (foam != null)
+            foam.Clear();
         soapChanged = true;
     }
 
