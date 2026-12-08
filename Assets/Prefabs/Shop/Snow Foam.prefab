@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 9207421903461646581}
   - component: {fileID: 1546491353798460839}
   - component: {fileID: 790229905277956202}
+  - component: {fileID: 2663844218057032420}
   m_Layer: 0
   m_Name: Snow Foam
   m_TagString: Untagged
@@ -231,6 +232,25 @@ MonoBehaviour:
   price: 15
   priceTag: {fileID: 0}
   restockSeconds: 2
+  onBought:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &2663844218057032420
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1822051152875486851}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e833976f44345b46b1e5fada0b05303, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoapRefill
+  product: Snow Foam
+  refills: 3
+  reach: 0.35
+  levelText: {fileID: 5337775201872351084}
 --- !u!1 &4619015897358823445
 GameObject:
   m_ObjectHideFlags: 0

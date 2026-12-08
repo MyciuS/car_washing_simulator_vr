@@ -8,6 +8,8 @@ using UnityEngine.InputSystem;
 // and wait next to it. Once the car is clean enough (and rinsed), they pay you straight away
 // (as long as you are still near the car or them), and go back to their walk. Wash it quickly (within bonusTimeMinutes of game
 // time) and they pay a bonus on top.
+// Once the player owns the garage (GarageManager), the NPC drives the car into the garage instead, waits there,
+// pays a bit more, and drives it back home afterwards (one car in the garage at a time).
 // Put this on the NPC, next to NpcWalker.
 [RequireComponent(typeof(NpcWalker))]
 public class NpcCustomer : MonoBehaviour
@@ -42,7 +44,7 @@ public class NpcCustomer : MonoBehaviour
     // How close the player has to be to talk (meters).
     public float talkDistance = 2.5f;
 
-    enum State { Walking, Offering, GoingToCar, WaitingByCar, Paid }
+    enum State { Walking, Offering, GoingToCar, DrivingToGarage, WaitingByCar, Paid, DrivingHome }
 
     State state = State.Walking;
     NpcWalker walker;
@@ -55,6 +57,12 @@ public class NpcCustomer : MonoBehaviour
     bool carWashed;
     // When the player said yes, in game minutes.
     float jobStartMinutes;
+    // This job is done in the player's garage: the car is driven there and back.
+    bool useGarage;
+    bool inGarage;
+    Vector3 homePosition;
+    Quaternion homeRotation;
+    CarDriver driver;
 
     void Awake()
     {
@@ -110,8 +118,14 @@ public class NpcCustomer : MonoBehaviour
                     state = State.GoingToCar;
                     jobStartMinutes = GameMinutes();
                     nextCleanCheck = 0f;
+                    useGarage = GarageManager.Instance != null && GarageManager.Instance.TryReserve(this);
                     walker.GoTo(car.ownerWaitSpot.position);
-                    Say("Great! It's parked over there.\nI'll wait next to it.\nBe quick and I'll add $" + Bonus() + "!");
+                    if (useGarage)
+                        Say("Great! I'll drive it to your garage.\nBe quick and I'll add $" + Bonus() + "!");
+                    else
+                        Say("Great! It's parked over there.\nI'll wait next to it.\nBe quick and I'll add $" + Bonus() + "!");
+                    if (Sfx.Lib != null)
+                        Sfx.Play(Sfx.Lib.jobAccepted, transform.position + Vector3.up * 1.6f, 0.8f);
                 }
                 else if (PlayerDistance() > talkDistance + 1.5f)
                 {
@@ -126,17 +140,26 @@ public class NpcCustomer : MonoBehaviour
             case State.GoingToCar:
                 UpdateCarLabel();
                 // Washed already, before the owner even got there.
-                if (CarIsClean() && PlayerIsNearby())
+                if (!useGarage && CarIsClean() && PlayerIsNearby())
                 {
                     Pay();
                     break;
                 }
                 if (walker.HasArrived)
                 {
+                    if (useGarage)
+                    {
+                        DriveToGarage();
+                        break;
+                    }
                     state = State.WaitingByCar;
                     walker.Face(car.transform.position);
                     Say(null);
                 }
+                break;
+
+            case State.DrivingToGarage:
+            case State.DrivingHome:
                 break;
 
             case State.WaitingByCar:
@@ -163,9 +186,14 @@ public class NpcCustomer : MonoBehaviour
                 // Say thanks for a moment, then go back to walking around.
                 if (Time.time > paidTime + 4f)
                 {
+                    Say(null);
+                    if (inGarage)
+                    {
+                        DriveHome();
+                        break;
+                    }
                     state = State.Walking;
                     walker.FollowRoute();
-                    Say(null);
                 }
                 break;
         }
@@ -174,15 +202,83 @@ public class NpcCustomer : MonoBehaviour
     void Pay()
     {
         bool quick = BonusMinutesLeft() > 0f;
-        playerStats.AddMoney(quick ? price + Bonus() : price);
+        int extra = inGarage ? GarageExtra() : 0;
+        playerStats.AddMoney(price + (quick ? Bonus() : 0) + extra);
         carWashed = true;
         car.HideLabel();
         state = State.Paid;
         paidTime = Time.time;
+        Progression.CarWashed(inGarage);
+        if (Sfx.Lib != null)
+            Sfx.PlayAtPlayer(Sfx.Lib.money, 0.9f);
+        string garage = extra > 0 ? " + $" + extra + " garage" : "";
         if (quick)
-            Say("Wow, that was fast!\nHere's $" + price + " + $" + Bonus() + " bonus. Thanks!");
+            Say("Wow, that was fast!\nHere's $" + price + " + $" + Bonus() + " bonus" + garage + ". Thanks!");
         else
-            Say("Wow, it looks brand new!\nHere's your $" + price + ". Thanks!");
+            Say("Wow, it looks brand new!\nHere's your $" + price + garage + ". Thanks!");
+    }
+
+    // Extra money for a wash in the garage.
+    int GarageExtra()
+    {
+        return GarageManager.Instance != null ? Mathf.RoundToInt(price * GarageManager.Instance.garageBonus) : 0;
+    }
+
+    // The NPC gets in and drives the car into the garage, then waits next to it there.
+    void DriveToGarage()
+    {
+        GarageManager garage = GarageManager.Instance;
+        homePosition = car.transform.position;
+        homeRotation = car.transform.rotation;
+        driver = car.GetComponent<CarDriver>();
+        if (driver == null)
+            driver = car.gameObject.AddComponent<CarDriver>();
+        SetVisible(false);
+        walker.enabled = false;
+        state = State.DrivingToGarage;
+        car.ShowLabel("Driving to your garage...");
+        var route = garage.RouteIn(car.transform, out Quaternion parked);
+        driver.Drive(route, false, parked, () =>
+        {
+            inGarage = true;
+            Vector3 spot = garage.ownerSpot.position;
+            transform.position = spot;
+            SetVisible(true);
+            walker.enabled = true;
+            walker.GoTo(spot);
+            walker.Face(car.transform.position);
+            nextCleanCheck = 0f;
+            state = State.WaitingByCar;
+        });
+    }
+
+    // After paying: reverse out of the garage and drive back to the parking spot, then walk on.
+    void DriveHome()
+    {
+        GarageManager garage = GarageManager.Instance;
+        SetVisible(false);
+        walker.enabled = false;
+        state = State.DrivingHome;
+        garage.RouteOut(homePosition, homeRotation, out var backwards, out var forwards);
+        driver.Drive(backwards, true, null, () => driver.Drive(forwards, false, homeRotation, () =>
+        {
+            inGarage = false;
+            useGarage = false;
+            garage.Release(this);
+            transform.position = car.ownerWaitSpot.position;
+            SetVisible(true);
+            walker.enabled = true;
+            state = State.Walking;
+            walker.FollowRoute();
+        }));
+    }
+
+    // Hides the NPC while it sits in the car (the speech bubble is handled by Say).
+    void SetVisible(bool visible)
+    {
+        foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+            if (speechBubble == null || r.gameObject != speechBubble.gameObject)
+                r.enabled = visible;
     }
 
     // The extra money for a quick wash.
@@ -214,7 +310,8 @@ public class NpcCustomer : MonoBehaviour
         string bonusLine = left > 0f
             ? "<color=#7CFC7C>Bonus +$" + Bonus() + ": " + GameClock.Duration(left) + " left</color>"
             : "<color=#BBBBBB>No bonus, too slow</color>";
-        car.ShowLabel("Wash for $" + price + "\n" + bonusLine + "\n" + Mathf.RoundToInt(cleanliness * 100f) + "% clean");
+        string garageLine = inGarage ? "\n<color=#7FD7FF>Garage +$" + GarageExtra() + "</color>" : "";
+        car.ShowLabel("Wash for $" + price + "\n" + bonusLine + garageLine + "\n" + Mathf.RoundToInt(cleanliness * 100f) + "% clean");
     }
 
     // The player is near, and the NPC is roughly in front of them (they are looking this way).

@@ -20,6 +20,8 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
     public TextMeshPro priceTag;
     // A new one appears on the shelf this many seconds after this one is bought (-1 = sold only once).
     public float restockSeconds = 2f;
+    // Runs once this item is bought (for example the garage key unlocks the garage).
+    public UnityEngine.Events.UnityEvent onBought = new UnityEngine.Events.UnityEvent();
 
     // True once the player has paid for this one.
     public bool IsBought { get; private set; }
@@ -90,14 +92,20 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
         if (stats == null || !stats.TrySpend(price))
         {
             ShopPopup.Show(transform.position, "Need $" + price, ShopPopup.Red);
+            if (Sfx.Lib != null)
+                Sfx.Play(Sfx.Lib.denied, transform.position, 0.8f);
             StartCoroutine(PutBack(args.interactorObject));
             return;
         }
 
         IsBought = true;
         ShopPopup.Show(transform.position, itemName + "\n-$" + price, ShopPopup.Green);
+        if (Sfx.Lib != null)
+            Sfx.Play(Sfx.Lib.purchase, transform.position, 0.9f);
+        Progression.Bought(itemName);
         if (restockSeconds >= 0f)
             Restock();
+        onBought.Invoke();
     }
 
     // Not bought: let go of it and put it back where it was on the shelf.

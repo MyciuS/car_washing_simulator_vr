@@ -17,6 +17,8 @@ public class Food : MonoBehaviour
     public float mouthDistance = 0.17f;
     // Seconds between bites.
     public float biteInterval = 0.8f;
+    // A drink makes a sip sound instead of a bite.
+    public bool drink;
 
     XRGrabInteractable grab;
     PlayerStats stats;
@@ -53,6 +55,8 @@ public class Food : MonoBehaviour
         stats.AddEnergy(energy / bites);
         string gained = energy > 0f ? "+" + Mathf.RoundToInt(energy / bites) + " energy" : "+" + Mathf.RoundToInt(food / bites) + " food";
         ShopPopup.Show(mouth + head.forward * 0.25f, gained, ShopPopup.Yellow);
+        if (Sfx.Lib != null)
+            Sfx.Play(drink ? Sfx.Lib.sip : Sfx.Lib.bite, mouth, 0.9f);
 
         if (bitesLeft <= 0)
         {

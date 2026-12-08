@@ -65,7 +65,11 @@ public class DirtySurface : MonoBehaviour
     Color[] paintPixels;
     // Where every pixel is on the car in the world, and whether it is on the car at all
     // (parts of a texture can be empty space between the pieces of the model).
+    // Where every pixel is, in the world as the car stood when the game started (see AtStart).
     Vector3[] pixelPosition;
+    // The car's world-to-local matrix at the start: lets a car that has moved since (driven into the
+    // garage) still find its pixels.
+    Matrix4x4 startWorldToLocal, startLocalToWorld;
     bool[] onSurface;
     // Pixels the player can reach with a tool: on the outside of the car and not underneath it.
     // Only these count towards how clean the car is (nobody can scrub the inside of a door panel).
@@ -111,6 +115,8 @@ public class DirtySurface : MonoBehaviour
 
     void Start()
     {
+        startWorldToLocal = transform.worldToLocalMatrix;
+        startLocalToWorld = transform.localToWorldMatrix;
         Mesh mesh = GetComponent<MeshFilter>().sharedMesh;
         Material material = GetComponent<MeshRenderer>().material;
         paintColor = material.GetColor("_BaseColor");
@@ -435,9 +441,10 @@ public class DirtySurface : MonoBehaviour
                 soapAfterRunning[i] -= running;
                 soapMoved.Add(i);
                 // It drips onto the floor just outside the car.
-                Vector3 outward = pixelPosition[i] - carCenter;
+                Vector3 here = NowFromStart(pixelPosition[i]);
+                Vector3 outward = here - NowFromStart(carCenter);
                 outward.y = 0f;
-                WetGround.Splash(pixelPosition[i] + outward.normalized * 0.12f, 0.15f, running * 0.3f, running * 0.5f);
+                WetGround.Splash(here + outward.normalized * 0.12f, 0.15f, running * 0.3f, running * 0.5f);
             }
         }
         if (soapMoved.Count == 0)
@@ -637,11 +644,24 @@ public class DirtySurface : MonoBehaviour
               + Mathf.PerlinNoise(p.x + 51f, p.z + seed)) / 3f * 1.4f - 0.2f;
     }
 
+    // A point in today's world -> the same spot on the car as it stood at the start (where pixelPosition is).
+    Vector3 AtStart(Vector3 worldPoint)
+    {
+        return startLocalToWorld.MultiplyPoint3x4(transform.InverseTransformPoint(worldPoint));
+    }
+
+    // The other way: a spot from the start -> where it is in the world now.
+    Vector3 NowFromStart(Vector3 startPoint)
+    {
+        return transform.TransformPoint(startWorldToLocal.MultiplyPoint3x4(startPoint));
+    }
+
     // Applies a tool (water, soap, sponge...) in a round spot around the point where it hit the car.
     // uv = the hit's place on the texture, point/normal = the hit in the world.
     // strength scales the tool (1 = one full hit; hand tools pass less for a short rub).
     public void Spray(Vector2 uv, Vector3 point, Vector3 normal, CleaningTool tool, float strength = 1f)
     {
+        Vector3 pointAtStart = AtStart(point);
         int centerX = (int)(uv.x * width);
         int centerY = (int)(uv.y * height);
         // Look at the pixels around the hit on the texture; the real distance on the car decides.
@@ -658,7 +678,7 @@ public class DirtySurface : MonoBehaviour
                 int i = py * width + px;
                 if (!onSurface[i])
                     continue;
-                float distance = Vector3.Distance(pixelPosition[i], point) / tool.radius;
+                float distance = Vector3.Distance(pixelPosition[i], pointAtStart) / tool.radius;
                 if (distance > 1f)
                     continue;
 
