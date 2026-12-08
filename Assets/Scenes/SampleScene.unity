@@ -18900,37 +18900,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5692680250446564506, guid: 4d0811f8d48b5794aabf45d664a2f00f, type: 3}
   m_PrefabInstance: {fileID: 709936651}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &709990087
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 709990088}
-  m_Layer: 0
-  m_Name: Garage Storage Spot
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &709990088
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 709990087}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
-  m_LocalPosition: {x: -15.08, y: 0.93, z: -12.3}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1639838653}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &710942831 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 9055283861965882510, guid: 3dbab6bcee189c24785282462bb15916, type: 3}
@@ -53550,11 +53519,9 @@ MonoBehaviour:
   openHour: 8
   closeHour: 20
   lateHours: 1
-  storageSpot: {fileID: 1657383360}
-  storageColumns: 6
-  storageRows: 2
-  garageStorageSpot: {fileID: 709990088}
-  garageStorageColumns: 13
+  storageDesk: {fileID: 791971463}
+  garageStorageDesk: {fileID: 1299223522}
+  garageStorageShelf: {fileID: 790923181}
 --- !u!114 &1639838652
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -53589,8 +53556,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1510200145}
-  - {fileID: 1657383360}
-  - {fileID: 709990088}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1640939462
@@ -54162,37 +54127,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6144098830649998200, guid: 2dda7a9bdc04ce947b9eb079e5241c99, type: 3}
   m_PrefabInstance: {fileID: 1653834253}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &1657383359
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1657383360}
-  m_Layer: 0
-  m_Name: Storage Spot
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1657383360
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1657383359}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -20.2, y: 0.8, z: 5.45}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1639838653}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1658709378
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -15,14 +15,11 @@ public class DayCycle : MonoBehaviour
     // A job still going at closing time can be finished, but at most this many hours after closing.
     public float lateHours = 1f;
 
-    // Where things loaded from a saved game are laid out: rows along its right, the next row along its forward,
-    // 25 cm apart (the first item stands on the spot).
-    public Transform storageSpot;
-    public int storageColumns = 6;
-    public int storageRows = 2;
-    // Once the player owns the garage, the things go on its workbench instead.
-    public Transform garageStorageSpot;
-    public int garageStorageColumns = 13;
+    // Where the things from a saved game are put back (the top of each desk's collider is used):
+    // the table where the game starts, and once the garage is owned its workbench and the shelf under it.
+    public Collider storageDesk;
+    public Collider garageStorageDesk;
+    public Collider garageStorageShelf;
 
     // True while customers can ask for a wash.
     public bool TakingJobs => clock == null || clock.HourOfDay < closeHour;
