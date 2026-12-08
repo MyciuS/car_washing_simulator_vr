@@ -62693,7 +62693,9 @@ MonoBehaviour:
   parkSpot: {fileID: 1751313061}
   ownerSpot: {fileID: 686620107}
   laneIn: -2.6
-  laneOut: 0
+  laneOut: -1
+  uTurnMiddle: -0.9
+  uTurnRadius: 1.4
   sidewalkZ: -5.4
   sidewalkHeight: 0.23
   doorZ: -9.3

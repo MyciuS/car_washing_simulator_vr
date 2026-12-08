@@ -14,11 +14,15 @@ public class CarDriver : MonoBehaviour
     public float reverseSpeed = 1.6f;
     public float wheelRadius = 0.31f;
     public float maxSteerAngle = 30f;
+    // How fast the car can turn (degrees a second): it slows down for tight turns so it stays on its path.
+    public float maxTurnRate = 80f;
+    // A car can't turn on the spot: at most this many degrees per meter driven.
+    public float maxTurnPerMeter = 45f;
 
     public bool IsDriving { get; private set; }
 
     readonly List<Vector3> path = new List<Vector3>();
-    float travelled, length;
+    float travelled, length, currentSpeed;
     bool reverse;
     Quaternion? finalRotation;
     Action whenDone;
@@ -62,27 +66,43 @@ public class CarDriver : MonoBehaviour
     public void Drive(List<Vector3> points, bool backwards, Quaternion? endRotation, Action done)
     {
         path.Clear();
-        // Sample a smooth curve through the points (Catmull-Rom), every 0.25 m or so.
+        // Sample a smooth curve through the points (centripetal Catmull-Rom: it doesn't overshoot or loop
+        // where short and long steps meet), every 0.25 m or so.
         for (int i = 0; i < points.Count - 1; i++)
         {
-            Vector3 p0 = points[Mathf.Max(0, i - 1)], p1 = points[i], p2 = points[i + 1], p3 = points[Mathf.Min(points.Count - 1, i + 2)];
+            Vector3 p1 = points[i], p2 = points[i + 1];
+            Vector3 p0 = i > 0 ? points[i - 1] : 2f * p1 - p2;
+            Vector3 p3 = i + 2 < points.Count ? points[i + 2] : 2f * p2 - p1;
             int steps = Mathf.Max(2, Mathf.CeilToInt(Vector3.Distance(p1, p2) / 0.25f));
             for (int k = 0; k < steps; k++)
-            {
-                float t = k / (float)steps;
-                float t2 = t * t, t3 = t2 * t;
-                path.Add(0.5f * (2f * p1 + (-p0 + p2) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (-p0 + 3f * p1 - 3f * p2 + p3) * t3));
-            }
+                path.Add(CurvePoint(p0, p1, p2, p3, k / (float)steps));
         }
         path.Add(points[points.Count - 1]);
         length = 0f;
         for (int i = 1; i < path.Count; i++)
             length += Vector3.Distance(path[i - 1], path[i]);
         travelled = 0f;
+        currentSpeed = 0f;
         reverse = backwards;
         finalRotation = endRotation;
         whenDone = done;
         IsDriving = true;
+    }
+
+    // The point a fraction t of the way from p1 to p2 on a centripetal Catmull-Rom curve.
+    static Vector3 CurvePoint(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
+    {
+        float t0 = 0f;
+        float t1 = t0 + Mathf.Max(0.01f, Mathf.Sqrt(Vector3.Distance(p0, p1)));
+        float t2 = t1 + Mathf.Max(0.01f, Mathf.Sqrt(Vector3.Distance(p1, p2)));
+        float t3 = t2 + Mathf.Max(0.01f, Mathf.Sqrt(Vector3.Distance(p2, p3)));
+        float u = Mathf.Lerp(t1, t2, t);
+        Vector3 a1 = (t1 - u) / (t1 - t0) * p0 + (u - t0) / (t1 - t0) * p1;
+        Vector3 a2 = (t2 - u) / (t2 - t1) * p1 + (u - t1) / (t2 - t1) * p2;
+        Vector3 a3 = (t3 - u) / (t3 - t2) * p2 + (u - t2) / (t3 - t2) * p3;
+        Vector3 b1 = (t2 - u) / (t2 - t0) * a1 + (u - t0) / (t2 - t0) * a2;
+        Vector3 b2 = (t3 - u) / (t3 - t1) * a2 + (u - t1) / (t3 - t1) * a3;
+        return (t2 - u) / (t2 - t1) * b1 + (u - t1) / (t2 - t1) * b2;
     }
 
     // Stops where it is (without calling the "done" action).
@@ -104,14 +124,25 @@ public class CarDriver : MonoBehaviour
             else if (engine.volume <= 0.01f && engine.isPlaying)
                 engine.Stop();
         }
+        if (IsDriving)
+            Step(Time.deltaTime);
+    }
+
+    // Moves the car on along its path by one frame (Update calls it; tests can call it too).
+    public void Step(float deltaTime)
+    {
         if (!IsDriving)
             return;
 
         float top = reverse ? reverseSpeed : speed;
-        // Ease in for the first 2 m and out for the last 3 m.
+        // Ease in for the first 2 m and out for the last 3 m, and slow down before tight turns.
         float ease = Mathf.Clamp01(Mathf.Min((travelled + 0.4f) / 2f, (length - travelled) / 3f + 0.15f));
+        float wanted = Mathf.Min(top * ease, Mathf.Max(0.6f, maxTurnRate / Mathf.Max(1f, SharpestTurnAhead(3f))));
+        currentSpeed = Mathf.MoveTowards(currentSpeed, wanted, 4f * deltaTime);
+        if (wanted < currentSpeed && ease < 1f)
+            currentSpeed = wanted;                              // stopping at the end: follow the ease exactly
         float before = travelled;
-        travelled = Mathf.Min(length, travelled + top * ease * Time.deltaTime);
+        travelled = Mathf.Min(length, travelled + Mathf.Max(currentSpeed, 0.05f) * deltaTime);
         RollWheels(travelled - before);
 
         Vector3 position, direction;
@@ -123,10 +154,12 @@ public class CarDriver : MonoBehaviour
             // Over the last 1.5 m, settle into the wanted end rotation.
             if (finalRotation.HasValue && length - travelled < 1.5f)
                 facing = Quaternion.Slerp(finalRotation.Value, facing, (length - travelled) / 1.5f);
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, facing, 120f * Time.deltaTime);
+            float moved = travelled - before;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, facing,
+                Mathf.Min(2f * maxTurnRate * deltaTime, maxTurnPerMeter * moved));
         }
 
-        Steer();
+        Steer(deltaTime);
 
         if (travelled >= length - 0.001f)
         {
@@ -150,8 +183,23 @@ public class CarDriver : MonoBehaviour
                 wheel.Rotate(Vector3.right, degrees, Space.Self);
     }
 
+    // The sharpest turn (degrees per meter) on the next stretch of the path, so the car can slow down in time.
+    float SharpestTurnAhead(float distance)
+    {
+        float sharpest = 0f;
+        PointAt(travelled, out _, out Vector3 last);
+        for (float d = 0.5f; d <= distance; d += 0.5f)
+        {
+            PointAt(Mathf.Min(length, travelled + d), out _, out Vector3 next);
+            if (last.sqrMagnitude > 0.0001f && next.sqrMagnitude > 0.0001f)
+                sharpest = Mathf.Max(sharpest, Vector3.Angle(last, next) / 0.5f);
+            last = next;
+        }
+        return sharpest;
+    }
+
     // The front wheels point where the car is turning: the way it will face 2 m further on.
-    void Steer()
+    void Steer(float deltaTime)
     {
         PointAt(Mathf.Min(length, travelled + 2f), out _, out Vector3 ahead);
         float wanted = 0f;
@@ -163,7 +211,7 @@ public class CarDriver : MonoBehaviour
             if (reverse)
                 wanted = -wanted;
         }
-        steerAngle = Mathf.MoveTowards(steerAngle, Mathf.Clamp(wanted, -maxSteerAngle, maxSteerAngle), 60f * Time.deltaTime);
+        steerAngle = Mathf.MoveTowards(steerAngle, Mathf.Clamp(wanted, -maxSteerAngle, maxSteerAngle), 60f * deltaTime);
         SetSteering();
     }
 

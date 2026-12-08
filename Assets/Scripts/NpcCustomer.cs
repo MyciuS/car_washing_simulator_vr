@@ -475,7 +475,7 @@ public class NpcCustomer : MonoBehaviour
         state = State.DrivingToGarage;
         car.ShowLabel("Driving to your garage...");
         var route = garage.RouteIn(car.transform, out Quaternion parked);
-        driver.Drive(route, false, parked, () =>
+        DriveLegs(route, 0, parked, () =>
         {
             inGarage = true;
             Vector3 spot = garage.ownerSpot.position;
@@ -496,8 +496,7 @@ public class NpcCustomer : MonoBehaviour
         SetVisible(false);
         walker.enabled = false;
         state = State.DrivingHome;
-        garage.RouteOut(homePosition, homeRotation, out var backwards, out var forwards);
-        driver.Drive(backwards, true, null, () => driver.Drive(forwards, false, homeRotation, () =>
+        DriveLegs(garage.RouteOut(car.transform, homePosition, homeRotation), 0, homeRotation, () =>
         {
             inGarage = false;
             useGarage = false;
@@ -507,7 +506,15 @@ public class NpcCustomer : MonoBehaviour
             walker.enabled = true;
             state = State.Walking;
             walker.FollowRoute();
-        }));
+        });
+    }
+
+    // Drives the parts of a route one after another; at the end the car stands turned to endRotation.
+    void DriveLegs(System.Collections.Generic.List<GarageManager.Leg> legs, int index, Quaternion endRotation, System.Action done)
+    {
+        bool last = index == legs.Count - 1;
+        driver.Drive(legs[index].points, legs[index].backwards, last ? endRotation : (Quaternion?)null,
+            last ? done : () => DriveLegs(legs, index + 1, endRotation, done));
     }
 
     // A new day starts: whatever happened, the car is back in its spot and dirty again,
