@@ -5,6 +5,8 @@ public class NpcStreetPopulation : MonoBehaviour
     public NpcWalker template;
     [Min(1)] public int count = 3;
     public Transform seatedSpot;
+    public NpcRoute yardRoute;
+    [Min(0.1f)] public float yardWalkSpeed = 0.8f;
 
     void Start()
     {
@@ -22,6 +24,9 @@ public class NpcStreetPopulation : MonoBehaviour
             return;
 
         int total = Mathf.Max(1, count);
+        int walkers = total - (seatedSpot != null ? 1 : 0);
+        bool hasYardWalker = walkers > 1 && yardRoute != null && yardRoute.Count >= 2;
+        int streetWalkers = walkers - (hasYardWalker ? 1 : 0);
         float offset = Random.Range(0f, length);
         for (int i = 0; i < total; i++)
         {
@@ -35,8 +40,16 @@ public class NpcStreetPopulation : MonoBehaviour
                 neighbour.gameObject.AddComponent<NpcSeatedIdle>().seat = seatedSpot;
                 continue;
             }
+
+            if (hasYardWalker && i == streetWalkers)
+            {
+                Vector3 entrance = yardRoute.GetPoint(0);
+                SpawnWalker(i, yardRoute, entrance, yardRoute.GetPoint(1) - entrance);
+                continue;
+            }
+
             // Randomize within separate stretches so pedestrians do not spawn together.
-            float distance = Mathf.Repeat(offset + (i + Random.Range(0.2f, 0.8f)) * length / total, length);
+            float distance = Mathf.Repeat(offset + (i + Random.Range(0.2f, 0.8f)) * length / streetWalkers, length);
             int segment = 0;
             while (segment < route.Count - 1 && distance >= SegmentLength(route, segment))
             {
@@ -48,17 +61,28 @@ public class NpcStreetPopulation : MonoBehaviour
             Vector3 b = route.GetPoint((segment + 1) % route.Count);
             float segmentLength = SegmentLength(route, segment);
             Vector3 position = Vector3.Lerp(a, b, segmentLength > 0f ? distance / segmentLength : 0f);
-            Vector3 forward = b - a;
-            forward.y = 0f;
-            Quaternion rotation = forward.sqrMagnitude > 0f ? Quaternion.LookRotation(forward) : Quaternion.identity;
-
-            NpcWalker walker = i == 0 ? template : Instantiate(template, position, rotation, transform);
-            walker.transform.SetPositionAndRotation(position, rotation);
-            walker.FollowRoute();
-            Animator animator = walker.GetComponent<Animator>();
-            if (animator != null && animator.runtimeAnimatorController != null)
-                animator.Play(0, 0, Random.value);
+            SpawnWalker(i, route, position, b - a);
         }
+    }
+
+    void SpawnWalker(int index, NpcRoute route, Vector3 position, Vector3 forward)
+    {
+        forward.y = 0f;
+        Quaternion rotation = forward.sqrMagnitude > 0f ? Quaternion.LookRotation(forward) : Quaternion.identity;
+
+        NpcWalker walker = index == 0 ? template : Instantiate(template, position, rotation, transform);
+        walker.transform.SetPositionAndRotation(position, rotation);
+        walker.route = route;
+        if (route == yardRoute)
+        {
+            walker.name = "Yard Neighbour";
+            walker.walkSpeed = yardWalkSpeed;
+            walker.turnSpeed = 125f;
+        }
+        walker.FollowRoute();
+        Animator animator = walker.GetComponent<Animator>();
+        if (animator != null && animator.runtimeAnimatorController != null)
+            animator.Play(0, 0, Random.value);
     }
 
     static float SegmentLength(NpcRoute route, int index)

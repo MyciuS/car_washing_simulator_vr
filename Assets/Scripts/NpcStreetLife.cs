@@ -17,6 +17,7 @@ public class NpcStreetLife : MonoBehaviour
     float nextChange;
     float restStarted;
     float blend;
+    bool UsesRoutePauses => walker.route != null && walker.route.retrace;
 
     void Awake()
     {
@@ -27,6 +28,7 @@ public class NpcStreetLife : MonoBehaviour
             enabled = false;
             return;
         }
+        NpcStandingPose.RelaxArms(animator);
         for (int i = 0; i < (int)HumanBodyBones.LastBone; i++)
         {
             Transform bone = animator.GetBoneTransform((HumanBodyBones)i);
@@ -43,7 +45,7 @@ public class NpcStreetLife : MonoBehaviour
 
     void Update()
     {
-        if (Time.time < nextChange) return;
+        if (UsesRoutePauses || Time.time < nextChange) return;
         IsResting = !IsResting;
         if (IsResting)
         {
@@ -60,7 +62,15 @@ public class NpcStreetLife : MonoBehaviour
 
     void LateUpdate()
     {
-        blend = Mathf.MoveTowards(blend, IsResting ? 1f : 0f, Time.deltaTime * 4f);
+        if (UsesRoutePauses)
+        {
+            bool pausing = walker.IsPausingOnRoute;
+            if (pausing && !IsResting)
+                restStarted = Time.time;
+            IsResting = pausing;
+        }
+
+        blend = Mathf.MoveTowards(blend, IsResting || !walker.IsMoving ? 1f : 0f, Time.deltaTime * 4f);
         if (blend <= 0f) return;
         for (int i = 0; i < bones.Count; i++)
             bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, restRotations[i], blend);
@@ -68,8 +78,8 @@ public class NpcStreetLife : MonoBehaviour
             hips.localPosition = Vector3.Lerp(hips.localPosition, restHipsPosition, blend);
         if (head != null)
         {
-            float glance = Mathf.Sin((Time.time - restStarted) * 2f) * 30f;
-            head.localRotation *= Quaternion.Euler(0f, glance * blend, 0f);
+            float glance = Mathf.Sin((Time.time - restStarted) * 1.3f) * 18f;
+            head.rotation = Quaternion.AngleAxis(glance * blend, transform.up) * head.rotation;
         }
     }
 

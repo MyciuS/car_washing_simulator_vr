@@ -25,8 +25,7 @@ public sealed class NpcCustomerVisual : MonoBehaviour
             return;
         }
 
-        RelaxArm(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm);
-        RelaxArm(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm);
+        NpcStandingPose.RelaxArms(animator);
 
         for (int i = 0; i < (int)HumanBodyBones.LastBone; i++)
         {
@@ -45,19 +44,6 @@ public sealed class NpcCustomerVisual : MonoBehaviour
     {
         motionPhase = Random.value;
         animator.Play(0, 0, motionPhase);
-    }
-
-    void RelaxArm(Animator animator, HumanBodyBones upperArmId, HumanBodyBones lowerArmId)
-    {
-        Transform upperArm = animator.GetBoneTransform(upperArmId);
-        Transform lowerArm = animator.GetBoneTransform(lowerArmId);
-        if (upperArm == null || lowerArm == null)
-            return;
-
-        Vector3 armDirection = lowerArm.position - upperArm.position;
-        Vector3 outward = Vector3.ProjectOnPlane(armDirection, transform.up).normalized;
-        Vector3 relaxed = -transform.up + outward * 0.17f + transform.forward * 0.08f;
-        upperArm.rotation = Quaternion.FromToRotation(armDirection, relaxed) * upperArm.rotation;
     }
 
     void LateUpdate()

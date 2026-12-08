@@ -35,6 +35,7 @@ public class NpcWalker : MonoBehaviour
     public bool HasArrived { get; private set; }
     public float MoveSpeed { get; private set; }
     public bool IsMoving => MoveSpeed > 0.01f;
+    public bool IsPausingOnRoute => !standingStill && !goingSomewhere && Time.time < resumeRouteAt;
 
     void OnEnable()
     {
