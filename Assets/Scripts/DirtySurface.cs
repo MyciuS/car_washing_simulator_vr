@@ -46,9 +46,9 @@ public class DirtySurface : MonoBehaviour
     // How shiny clean paint is before and after it is polished with the towel (0 = matte, 1 = mirror).
     public float dullSmoothness = 0.6f;
     public float polishedSmoothness = 0.95f;
-    // Wet paint looks a bit darker and very glossy.
-    public float wetSmoothness = 0.9f;
-    public float wetDarkening = 0.15f;
+    // Wet paint looks darker and very glossy (wet mud goes darker still).
+    public float wetSmoothness = 0.95f;
+    public float wetDarkening = 0.4f;
     // How long water takes to dry on its own, in seconds (the towel dries it right away).
     public float dryingTime = 120f;
 
@@ -822,11 +822,17 @@ public class DirtySurface : MonoBehaviour
         Color color = Color.Lerp(paint, grimeColor, grime[i] * grimeStrength);
         Color mud = Color.Lerp(lightMudColor, darkMudColor, mudShade[i]);
         color = Color.Lerp(color, mud, looseDirt[i]);
-        color *= 1f - wetDarkening * wetness[i];
+
+        // How wet it looks: a quick spray already shows, and it dries off in uneven patches.
+        float wet = Mathf.Clamp01(wetness[i] * 3f - foamVariation[i] * 0.4f);
+        // Water soaks into mud and grime, so they go darker than wet paint does.
+        float dirtCover = Mathf.Max(looseDirt[i], grime[i] * grimeStrength);
+        color *= 1f - wetDarkening * wet * (1f + dirtCover * 0.6f);
 
         float paintSmoothness = Mathf.Lerp(dullSmoothness, polishedSmoothness, shine[i]);
-        paintSmoothness = Mathf.Lerp(paintSmoothness, Mathf.Max(paintSmoothness, wetSmoothness), wetness[i]);
-        float smoothness = Mathf.Lerp(paintSmoothness, 0.1f, Mathf.Max(looseDirt[i], grime[i] * grimeStrength));
+        float smoothness = Mathf.Lerp(paintSmoothness, 0.1f, dirtCover);
+        // The film of water on top is glossy, even over mud.
+        smoothness = Mathf.Lerp(smoothness, Mathf.Max(smoothness, wetSmoothness), wet);
 
         // Foam: uneven edges (foamVariation), thin foam still lets a little paint show through.
         float foam = Mathf.Clamp01(soap[i] * 2.5f - foamVariation[i] * 0.6f);

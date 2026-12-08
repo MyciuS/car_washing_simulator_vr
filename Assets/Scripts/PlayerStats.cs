@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // Holds the player's stats. Food goes down over time,
 // and when food is empty, energy starts going down.
@@ -18,6 +19,33 @@ public class PlayerStats : MonoBehaviour
     // Money earned and spent since the day started (for the end of day summary, see DayCycle).
     public int EarnedToday { get; set; }
     public int SpentToday { get; set; }
+
+    [Header("Testing / recording")]
+    // Press M on the keyboard (Game view focused) to get this much money. Not counted as earned today.
+    public int cheatMoney = 100;
+    InputAction cheatKey;
+
+    void OnEnable()
+    {
+        cheatKey = new InputAction("Cheat Money", binding: "<Keyboard>/m");
+        cheatKey.performed += _ => CheatMoney();
+        cheatKey.Enable();
+    }
+
+    void OnDisable()
+    {
+        cheatKey?.Disable();
+        cheatKey?.Dispose();
+        cheatKey = null;
+    }
+
+    void CheatMoney()
+    {
+        money += cheatMoney;
+        if (Sfx.Lib != null && Camera.main != null)
+            Sfx.Play(Sfx.Lib.money, Camera.main.transform.position, 0.6f);
+        Debug.Log("Cheat: +$" + cheatMoney + " (now $" + money + ")");
+    }
 
     void Update()
     {

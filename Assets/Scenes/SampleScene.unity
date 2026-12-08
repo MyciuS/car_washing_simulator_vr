@@ -2571,8 +2571,10 @@ MonoBehaviour:
   foamSmoothness: 0.6
   dullSmoothness: 0.6
   polishedSmoothness: 0.95
-  wetSmoothness: 0.9
-  wetDarkening: 0.15
+  wetSmoothness: 0.95
+  wetDarkening: 0.4
+  beadAmount: 0.12
+  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
@@ -19004,8 +19006,10 @@ MonoBehaviour:
   foamSmoothness: 0.6
   dullSmoothness: 0.6
   polishedSmoothness: 0.95
-  wetSmoothness: 0.9
-  wetDarkening: 0.15
+  wetSmoothness: 0.95
+  wetDarkening: 0.4
+  beadAmount: 0.12
+  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
@@ -19957,8 +19961,10 @@ MonoBehaviour:
   foamSmoothness: 0.6
   dullSmoothness: 0.6
   polishedSmoothness: 0.95
-  wetSmoothness: 0.9
-  wetDarkening: 0.15
+  wetSmoothness: 0.95
+  wetDarkening: 0.4
+  beadAmount: 0.12
+  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
@@ -22267,8 +22273,10 @@ MonoBehaviour:
   foamSmoothness: 0.6
   dullSmoothness: 0.6
   polishedSmoothness: 0.95
-  wetSmoothness: 0.9
-  wetDarkening: 0.15
+  wetSmoothness: 0.95
+  wetDarkening: 0.4
+  beadAmount: 0.12
+  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
@@ -33503,6 +33511,7 @@ MonoBehaviour:
   money: 60
   foodLossPerSecond: 0.5
   starvingEnergyLossPerSecond: 1
+  cheatMoney: 100
 --- !u!4 &1182292987
 Transform:
   m_ObjectHideFlags: 0
@@ -33754,8 +33763,10 @@ MonoBehaviour:
   foamSmoothness: 0.6
   dullSmoothness: 0.6
   polishedSmoothness: 0.95
-  wetSmoothness: 0.9
-  wetDarkening: 0.15
+  wetSmoothness: 0.95
+  wetDarkening: 0.4
+  beadAmount: 0.12
+  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
@@ -47724,8 +47735,10 @@ MonoBehaviour:
   foamSmoothness: 0.6
   dullSmoothness: 0.6
   polishedSmoothness: 0.95
-  wetSmoothness: 0.9
-  wetDarkening: 0.15
+  wetSmoothness: 0.95
+  wetDarkening: 0.4
+  beadAmount: 0.12
+  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
