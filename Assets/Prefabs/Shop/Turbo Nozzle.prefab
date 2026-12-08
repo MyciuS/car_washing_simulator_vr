@@ -229,6 +229,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SprayHead
   spray: {fileID: 3947427884501659987}
+  tankSeconds: 0
+  refillWith: 
+  foamSound: 0
+  soundPitch: 1.25
 --- !u!114 &381819189096941300
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -245,6 +249,9 @@ MonoBehaviour:
   price: 45
   priceTag: {fileID: 0}
   restockSeconds: 2
+  onBought:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &5563050153395246121
 GameObject:
   m_ObjectHideFlags: 0

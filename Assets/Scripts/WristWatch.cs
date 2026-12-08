@@ -81,7 +81,7 @@ public class WristWatch : MonoBehaviour
         foodText.text = Mathf.RoundToInt(playerStats.food) + "%";
 
         // Wallet page
-        moneyText.text = "$" + playerStats.money;
+        moneyText.text = "$" + playerStats.money + "\n<size=32%>Next: " + Progression.NextGoal(playerStats.money) + "</size>";
     }
 
     // Shows one page, hides the others, and highlights its dot.
