@@ -81,7 +81,7 @@ public class NpcCustomer : MonoBehaviour
         if (Camera.main != null)
             playerHead = Camera.main.transform;
         if (playerStats == null)
-            playerStats = FindFirstObjectByType<PlayerStats>();
+            playerStats = FindAnyObjectByType<PlayerStats>();
         Say(null);
     }
 

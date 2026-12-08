@@ -2,14 +2,17 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Filtering;
 using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 // Something for sale in the shop. Grabbing it buys it: the price is taken from the player's money
 // and the item is theirs to use. Without enough money it can't be picked up (it stays on the shelf
 // and a red "Need $.." pops up). After it is bought, a new one appears on the shelf.
+// Until it is bought, sockets (like the gun's nozzle socket) ignore it, so walking past the shelf
+// with a gun doesn't snap an unpaid nozzle onto it.
 // Put this on the item, next to its XR Grab Interactable.
-public class ShopItem : MonoBehaviour
+public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
 {
     public string itemName = "Item";
     public int price = 10;
@@ -34,6 +37,8 @@ public class ShopItem : MonoBehaviour
     {
         interactable = GetComponent<XRBaseInteractable>();
         interactable.selectEntered.AddListener(OnGrabbed);
+        interactable.selectFilters.Add(this);
+        interactable.hoverFilters.Add(this);
         body = GetComponent<Rigidbody>();
         shelfPosition = transform.position;
         shelfRotation = transform.rotation;
@@ -55,6 +60,19 @@ public class ShopItem : MonoBehaviour
     public string TagText()
     {
         return "<size=55%>" + itemName + "</size>\n<b>$" + price + "</b>";
+    }
+
+    // The filters: while the item is still for sale, only hands may hover or grab it, not sockets.
+    public bool canProcess => isActiveAndEnabled && !IsBought;
+
+    public bool Process(IXRSelectInteractor interactor, IXRSelectInteractable target)
+    {
+        return !(interactor is XRSocketInteractor);
+    }
+
+    public bool Process(IXRHoverInteractor interactor, IXRHoverInteractable target)
+    {
+        return !(interactor is XRSocketInteractor);
     }
 
     void OnGrabbed(SelectEnterEventArgs args)
