@@ -24,6 +24,7 @@ public static class SaveGame
         public int carsWashed;
         public int carsWashedInGarage;
         public int shineTips;
+        public int bestStars;
         public bool won;
         public List<string> bought = new List<string>();
         public List<Item> items = new List<Item>();
@@ -82,6 +83,7 @@ public static class SaveGame
         data.carsWashed = Progression.CarsWashed;
         data.carsWashedInGarage = Progression.CarsWashedInGarage;
         data.shineTips = Progression.ShineTips;
+        data.bestStars = Progression.BestStars;
         data.won = Progression.Won;
         data.bought.AddRange(Progression.BoughtNames);
 
@@ -121,7 +123,7 @@ public static class SaveGame
         }
         if (GameClock.Instance != null)
             GameClock.Instance.SetTotalMinutes(data.totalMinutes);
-        Progression.Restore(data.carsWashed, data.carsWashedInGarage, data.shineTips, data.won, data.bought);
+        Progression.Restore(data.carsWashed, data.carsWashedInGarage, data.shineTips, data.bestStars, data.won, data.bought);
         if (data.garageOwned && GarageManager.Instance != null)
             GarageManager.Instance.Unlock(true);
 

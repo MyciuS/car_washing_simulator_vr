@@ -62,6 +62,7 @@ public class CarToWash : MonoBehaviour
             total.soaked += s.soaked * weight;
             total.wet += s.wet * weight;
             total.shiny += s.shiny * weight;
+            total.waxed += s.waxed * weight;
             pixels += weight;
         }
         if (pixels > 0)
@@ -71,6 +72,7 @@ public class CarToWash : MonoBehaviour
             total.soaked /= pixels;
             total.wet /= pixels;
             total.shiny /= pixels;
+            total.waxed /= pixels;
         }
         return total;
     }

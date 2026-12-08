@@ -5,13 +5,19 @@ using UnityEngine.InputSystem;
 // An NPC who walks around town and owns a car that is parked somewhere (CarToWash).
 // Walk up to them and look at them: they offer you money to wash their car. Press the talk
 // button (A on the right controller, E on the keyboard) to say yes. They then walk to their car
-// and wait next to it. Once the car is clean enough (and rinsed), they pay you straight away
-// (as long as you are still near the car or them), and go back to their walk. Wash it quickly (within bonusTimeMinutes of game
-// time) and they pay a bonus on top.
-// Once the player owns the garage (GarageManager), the NPC drives the car into the garage instead, waits there,
-// pays a bit more, and drives it back home afterwards (one car in the garage at a time).
-// Once the car is clean the owner doesn't pay straight away: polish it (towel, Shine Wax) for a tip,
-// or press the talk button to get paid now (a fully polished car is paid for by itself).
+// and wait next to it.
+//
+// A wash on the street: once the car is clean enough (and rinsed) the owner is happy. Polish it
+// (towel, Shine Wax) for a tip, or press the talk button to get paid now (a fully polished car is paid
+// for by itself). Get it clean within bonusMinutes (real minutes) and they pay a speed bonus on top.
+//
+// A detailing job: once the player owns the garage (GarageManager), the NPC drives the car into the
+// garage instead (one car at a time) and waits there. The better the job, the more it pays: the car is
+// rated from 1 to 5 stars on how clean, dry, waxed (Shine Wax) and polished (towel) it is, and pays from
+// 0.6 up to detailingPay times the price. There are detailingMinutes for the speed bonus. Once the car
+// is clean enough, press the talk button to finish (a perfect car finishes by itself). Then the NPC
+// drives the car back home.
+//
 // Every day each customer is a bit different (see NewJob): how dirty the car is, and what kind of
 // customer they are (in a hurry, picky, loves a shiny car). Later days pay more, but the cars are
 // muddier more often and have to be cleaner.
@@ -30,18 +36,23 @@ public class NpcCustomer : MonoBehaviour
     public float cleanEnough = 0.85f;
 
     [Header("Speed bonus")]
-    // Wash the car within this many game minutes after saying yes and the NPC pays extra
-    // (300 game minutes = 5 real minutes, see GameClock).
-    public float bonusTimeMinutes = 300f;
+    // Get the car clean within this many real minutes after saying yes and the NPC pays extra.
+    public float bonusMinutes = 5f;
     // The extra money, as a share of the price (0.5 = half the price on top).
     [Range(0f, 1f)]
     public float bonusShare = 0.5f;
 
-    [Header("Shine tip")]
+    [Header("Shine tip (street washes)")]
     // The most the owner tips for a polished car, as a share of the price (a car lover tips double).
     public float tipShare = 0.4f;
-    // How much of the car has to be polished for the full tip (0.5 = half of it).
+    // How much of the car has to be polished (or waxed) to count as fully done (0.6 = 60% of it).
     public float fullShine = 0.6f;
+
+    [Header("Detailing (jobs in the garage)")]
+    // Real minutes for the speed bonus on a detailing job.
+    public float detailingMinutes = 10f;
+    // A perfect (5 star) detailing job pays this many times the price; the worst pays 0.6 times.
+    public float detailingPay = 2.2f;
 
     [Header("Harder days")]
     // Every day after the first: the price goes up by this share (up to double),
@@ -76,8 +87,8 @@ public class NpcCustomer : MonoBehaviour
     float nextCleanCheck;
     float cleanliness;
     bool carWashed;
-    // When the player said yes, in game minutes.
-    float jobStartMinutes;
+    // When the player said yes (Time.time, real seconds; stops while the game is paused).
+    float jobStartTime;
     // This job is done in the player's garage: the car is driven there and back.
     bool useGarage;
     bool inGarage;
@@ -91,16 +102,21 @@ public class NpcCustomer : MonoBehaviour
     float dirtLevel = 1f;
     int jobPrice;
     float jobCleanEnough;
-    float jobBonusMinutes;
     float jobBonusShare;
-    // When the car was clean enough (game minutes; the bonus counts up to then), -1 = not yet.
-    float cleanAtMinutes = -1f;
-    float shine;
+    // Real seconds for the speed bonus on the job going now.
+    float jobBonusSeconds;
+    // When the car was clean enough (Time.time; the bonus counts up to then), -1 = not yet.
+    float cleanAtTime = -1f;
+    // How the car looks now (updated twice a second while the job is going).
+    DirtySurface.Stats looks;
     // The talk button was pressed to accept the job; the same press must not also say "pay me now".
     float acceptedTime;
 
     // The car has been washed today (the owner won't ask again until tomorrow).
     public bool WashedToday => carWashed;
+
+    // A detailing job in the garage, rated in stars.
+    bool Detailing => useGarage;
 
     void Awake()
     {
@@ -151,23 +167,27 @@ public class NpcCustomer : MonoBehaviour
                 {
                     state = State.Offering;
                     walker.StandStill();
-                    Say(OfferText());
                 }
                 break;
 
             case State.Offering:
                 walker.Face(playerHead.position);
+                // (The garage may be taken or freed while they talk, so the offer is worked out every frame.)
+                bool garageFree = GarageManager.Instance != null && GarageManager.Instance.IsFreeFor(this);
+                Say(OfferText(garageFree));
                 if (talkPressed)
                 {
+                    useGarage = GarageManager.Instance != null && GarageManager.Instance.TryReserve(this);
                     state = State.GoingToCar;
-                    jobStartMinutes = GameMinutes();
-                    cleanAtMinutes = -1f;
+                    jobStartTime = Time.time;
+                    jobBonusSeconds = BonusSecondsFor(useGarage);
+                    cleanAtTime = -1f;
                     acceptedTime = Time.time;
                     nextCleanCheck = 0f;
-                    useGarage = GarageManager.Instance != null && GarageManager.Instance.TryReserve(this);
                     walker.GoTo(car.ownerWaitSpot.position);
                     if (useGarage)
-                        Say("Great! I'll drive it to your garage.\nBe quick and I'll add $" + Bonus() + "!");
+                        Say("Great! I'll drive it to your garage.\nDetail it within " + Mathf.RoundToInt(jobBonusSeconds / 60f)
+                            + " minutes\nand I'll add $" + Bonus() + "!");
                     else
                         Say("Great! It's parked over there.\nI'll wait next to it.\nBe quick and I'll add $" + Bonus() + "!");
                     if (Sfx.Lib != null)
@@ -219,7 +239,8 @@ public class NpcCustomer : MonoBehaviour
                 {
                     walker.Face(playerHead.position);
                     Say(Mathf.RoundToInt(cleanliness * 100f) + "% clean.\nI'd like it at least "
-                        + Mathf.RoundToInt(jobCleanEnough * 100f) + "% clean,\nand rinsed, please.");
+                        + Mathf.RoundToInt(jobCleanEnough * 100f) + "% clean,\nand rinsed, please."
+                        + (Detailing ? "\n<size=70%>Then dry, wax and polish it!</size>" : ""));
                 }
                 else
                 {
@@ -229,12 +250,24 @@ public class NpcCustomer : MonoBehaviour
                 break;
 
             case State.Clean:
-                // Clean enough: polish it for a tip, or get paid now. A fully polished car pays by itself.
+                // Clean enough. Street: polish it for a tip, or get paid now. Garage: finish the detailing.
                 UpdateCarLabel();
                 if (walker.HasArrived || inGarage)
                     walker.Face(playerHead.position);
                 bool payNow = talkPressed && Time.time > acceptedTime + 0.5f && PlayerIsNearby();
-                if (payNow || shine >= fullShine)
+                if (Detailing)
+                {
+                    Grade grade = GradeCar();
+                    if (payNow || grade.score >= 0.97f)
+                    {
+                        Pay();
+                        break;
+                    }
+                    Say("Looks clean! Dry it, wax it\nand polish it for more.\n<size=70%>[A] Finish now: " + grade.stars
+                        + "/5 stars, $" + DetailingPrice(grade) + "</size>");
+                    break;
+                }
+                if (payNow || looks.shiny >= fullShine)
                 {
                     Pay();
                     break;
@@ -259,10 +292,11 @@ public class NpcCustomer : MonoBehaviour
         }
     }
 
-    // The car is clean enough: the speed bonus is decided now, then the player may polish it for a tip.
+    // The car is clean enough: the speed bonus is decided now, then the player may polish it
+    // (or for a detailing job: dry, wax and polish it) before getting paid.
     void BecameClean()
     {
-        cleanAtMinutes = GameMinutes();
+        cleanAtTime = Time.time;
         state = State.Clean;
         nextCleanCheck = 0f;
         if (Sfx.Lib != null)
@@ -271,36 +305,59 @@ public class NpcCustomer : MonoBehaviour
 
     void Pay()
     {
-        bool quick = BonusMinutesLeft() > 0f;
-        int extra = inGarage ? GarageExtra() : 0;
-        int tip = Tip();
-        playerStats.AddMoney(jobPrice + (quick ? Bonus() : 0) + extra + tip);
+        looks = car.GetStats();
+        bool quick = BonusSecondsLeft() > 0f;
+        int bonus = quick ? Bonus() : 0;
+        string bonusText = quick ? " + $" + bonus + " bonus" : "";
+        if (Detailing)
+        {
+            Grade grade = GradeCar();
+            int pay = DetailingPrice(grade);
+            playerStats.AddMoney(pay + bonus);
+            Progression.Detailed(grade.stars);
+            string thanks = grade.stars >= 5 ? "Perfect! 5/5 stars!" : grade.stars >= 4 ? "Great job! " + grade.stars + "/5 stars."
+                : grade.stars + "/5 stars. It'll do.";
+            Say(thanks + "\nHere's $" + pay + bonusText + ".\nThanks!");
+        }
+        else
+        {
+            int tip = Tip();
+            playerStats.AddMoney(jobPrice + bonus + tip);
+            if (tip > 0)
+                Progression.ShineTip();
+            string thanks = tip >= MaxTip() ? "Wow, it's sparkling!" : quick ? "Wow, that was fast!" : "Looks brand new!";
+            Say(thanks + "\nHere's $" + jobPrice + bonusText + (tip > 0 ? " + $" + tip + " tip" : "") + ".\nThanks!");
+        }
         carWashed = true;
         car.HideLabel();
         state = State.Paid;
         paidTime = Time.time;
         Progression.CarWashed(inGarage);
-        if (tip > 0)
-            Progression.ShineTip();
         if (Sfx.Lib != null)
             Sfx.PlayAtPlayer(Sfx.Lib.money, 0.9f);
-        string extras = (quick ? " + $" + Bonus() + " bonus" : "") + (extra > 0 ? " + $" + extra + " garage" : "")
-                        + (tip > 0 ? " + $" + tip + " tip" : "");
-        string thanks = tip >= MaxTip() ? "Wow, it's sparkling!" : quick ? "Wow, that was fast!" : "Looks brand new!";
-        Say(thanks + "\nHere's $" + jobPrice + extras + ".\nThanks!");
     }
 
-    // The day is over: a car that is already clean gets paid for (no more polishing).
+    // Closing time: a street car that is already clean gets paid for (no more polishing).
+    // A detailing job may still be finished until the day ends.
+    public void ClosingTime()
+    {
+        if (state == State.Clean && !Detailing)
+            Pay();
+    }
+
+    // The day is over: a car that is already clean gets paid for as it is.
     public void FinishForTheDay()
     {
         if (state == State.Clean)
             Pay();
     }
 
+    // ---------- Street washes: the shine tip ----------
+
     // The tip for how much of the car is polished right now.
     int Tip()
     {
-        return Mathf.RoundToInt(MaxTip() * Mathf.Clamp01(shine / fullShine));
+        return Mathf.RoundToInt(MaxTip() * Mathf.Clamp01(looks.shiny / fullShine));
     }
 
     int MaxTip()
@@ -308,8 +365,41 @@ public class NpcCustomer : MonoBehaviour
         return Mathf.RoundToInt(jobPrice * tipShare * (Today == Kind.CarLover ? 2f : 1f));
     }
 
-    // Picks today's job: how dirty the car is, what kind of customer, and from that the price,
-    // how clean they want it and the time for the speed bonus. Day 1 is always a plain job.
+    // ---------- Detailing jobs: the rating ----------
+
+    // How well a detailing job is done, each part from 0 to 1, and all together in stars.
+    struct Grade
+    {
+        public float clean, dry, waxed, polished, score;
+        public int stars;
+    }
+
+    Grade GradeCar()
+    {
+        Grade grade = new Grade();
+        // 80% clean counts as nothing, 97% as perfect.
+        grade.clean = Mathf.Clamp01((cleanliness - 0.8f) / 0.17f);
+        // Drying only counts once the car is washed (a dusty car is dry too).
+        grade.dry = CarIsClean() ? Mathf.Clamp01(1f - looks.wet) : 0f;
+        grade.waxed = Mathf.Clamp01(looks.waxed / fullShine);
+        grade.polished = Mathf.Clamp01(looks.shiny / fullShine);
+        grade.score = grade.clean * 0.3f + grade.dry * 0.2f + grade.waxed * 0.25f + grade.polished * 0.25f;
+        // A car lover cares most about the shine.
+        if (Today == Kind.CarLover)
+            grade.score = grade.clean * 0.2f + grade.dry * 0.1f + grade.waxed * 0.35f + grade.polished * 0.35f;
+        grade.stars = Mathf.Clamp(Mathf.RoundToInt(grade.score * 5f), 1, 5);
+        return grade;
+    }
+
+    int DetailingPrice(Grade grade)
+    {
+        return Mathf.RoundToInt(jobPrice * Mathf.Lerp(0.6f, detailingPay, grade.score));
+    }
+
+    // ---------- Today's job ----------
+
+    // Picks today's job: how dirty the car is, what kind of customer, and from that the price and
+    // how clean they want it. Day 1 is always a plain job.
     void NewJob(int day)
     {
         int later = Mathf.Max(0, day - 1);
@@ -333,38 +423,43 @@ public class NpcCustomer : MonoBehaviour
         jobCleanEnough = Mathf.Min(Mathf.Max(cleanEnough, 0.92f), cleanEnough + cleanerPerDay * later);
         if (Today == Kind.Picky)
             jobCleanEnough = Mathf.Min(0.95f, jobCleanEnough + 0.05f);
-        jobBonusMinutes = bonusTimeMinutes;
-        jobBonusShare = bonusShare;
-        // In a hurry: less time for the bonus (3 instead of 5 real minutes), but it is twice as big.
-        if (Today == Kind.InAHurry)
-        {
-            jobBonusMinutes *= 0.6f;
-            jobBonusShare = bonusShare * 2f;
-        }
+        // In a hurry: less time for the bonus (60%), but it is twice as big.
+        jobBonusShare = Today == Kind.InAHurry ? bonusShare * 2f : bonusShare;
+        jobBonusSeconds = BonusSecondsFor(false);
     }
 
-    // What the NPC says when asking for a wash.
-    string OfferText()
+    // Real seconds for the speed bonus: a street wash or a detailing job (in a hurry: 60% of it).
+    float BonusSecondsFor(bool detailing)
     {
-        string text = "Hi! Could you wash my car?";
+        float minutes = detailing ? detailingMinutes : bonusMinutes;
+        if (Today == Kind.InAHurry)
+            minutes *= 0.6f;
+        return minutes * 60f;
+    }
+
+    // What the NPC says when asking for a wash (a detailing job if the garage is free).
+    string OfferText(bool detailing)
+    {
+        float bonusMinutesNow = BonusSecondsFor(detailing) / 60f;
+        string text = detailing ? "Hi! Could you detail my car\nin your garage?" : "Hi! Could you wash my car?";
         if (dirtLevel > 1.1f)
             text += "\nIt's really muddy, sorry!";
         else if (dirtLevel < 0.9f)
             text += "\nIt's only a little dusty.";
         if (Today == Kind.InAHurry)
-            text += "\nI'm in a hurry: be quick for $" + Bonus() + " extra!";
+            text += "\nI'm in a hurry: " + Mathf.RoundToInt(bonusMinutesNow) + " min for $" + Bonus() + " extra!";
         else if (Today == Kind.Picky)
             text += "\nI'm picky: " + Mathf.RoundToInt(jobCleanEnough * 100f) + "% clean, please.";
         else if (Today == Kind.CarLover)
-            text += "\nPolish it and I'll tip up to $" + MaxTip() + "!";
-        return text + "\nI'll pay $" + jobPrice + ".\n<size=70%>[A] Sure!</size>";
+            text += detailing ? "\nI love a waxed, shiny car!" : "\nPolish it and I'll tip up to $" + MaxTip() + "!";
+        if (detailing)
+            text += "\nUp to $" + Mathf.RoundToInt(jobPrice * detailingPay) + " for a 5 star job.";
+        else
+            text += "\nI'll pay $" + jobPrice + ".";
+        return text + "\n<size=70%>[A] Sure!</size>";
     }
 
-    // Extra money for a wash in the garage.
-    int GarageExtra()
-    {
-        return GarageManager.Instance != null ? Mathf.RoundToInt(jobPrice * GarageManager.Instance.garageBonus) : 0;
-    }
+    // ---------- Driving to the garage and back ----------
 
     // The NPC gets in and drives the car into the garage, then waits next to it there.
     void DriveToGarage()
@@ -430,8 +525,8 @@ public class NpcCustomer : MonoBehaviour
         inGarage = false;
         carWashed = false;
         dontAskUntil = 0f;
-        cleanAtMinutes = -1f;
-        shine = 0f;
+        cleanAtTime = -1f;
+        looks = new DirtySurface.Stats();
         NewJob(GameClock.Instance != null ? GameClock.Instance.Day : 1);
         car.MakeDirtyAgain(dirtLevel);
         if (state != State.Walking)
@@ -457,43 +552,60 @@ public class NpcCustomer : MonoBehaviour
         return Mathf.RoundToInt(jobPrice * jobBonusShare);
     }
 
-    // Game minutes left to earn the bonus (0 or less = too late).
-    float BonusMinutesLeft()
+    // Real seconds left to earn the bonus (0 or less = too late).
+    float BonusSecondsLeft()
     {
-        float until = cleanAtMinutes >= 0f ? cleanAtMinutes : GameMinutes();
-        return jobBonusMinutes - (until - jobStartMinutes);
+        float until = cleanAtTime >= 0f ? cleanAtTime : Time.time;
+        return jobBonusSeconds - (until - jobStartTime);
     }
 
-    // The game time in minutes (see GameClock), or real seconds if there is no game clock.
-    static float GameMinutes()
-    {
-        return GameClock.Instance != null ? GameClock.Instance.TotalMinutes : Time.time;
-    }
-
-    // Twice a second, check how clean the car is and show it above the car, with the time left for the bonus.
+    // Twice a second, check how the car looks and show it above the car, with the time left for the bonus.
     void UpdateCarLabel()
     {
         if (Time.time < nextCleanCheck)
             return;
         nextCleanCheck = Time.time + 0.5f;
         cleanliness = car.GetCleanliness();
-        float left = BonusMinutesLeft();
+        looks = car.GetStats();
+        float left = BonusSecondsLeft();
         string bonusLine = left > 0f
             ? (state == State.Clean
                 ? "<color=#7CFC7C>Bonus +$" + Bonus() + " earned</color>"
                 : "<color=#7CFC7C>Bonus +$" + Bonus() + ": " + GameClock.Duration(left) + " left</color>")
             : "<color=#BBBBBB>No bonus, too slow</color>";
-        string garageLine = inGarage ? "\n<color=#7FD7FF>Garage +$" + GarageExtra() + "</color>" : "";
+        string cleanLine = Mathf.RoundToInt(cleanliness * 100f) + "% / " + Mathf.RoundToInt(jobCleanEnough * 100f) + "% clean";
+
+        if (Detailing && inGarage)
+        {
+            Grade grade = GradeCar();
+            car.ShowLabel("Detailing: <color=#FFE082>" + grade.stars + "/5 stars, $" + DetailingPrice(grade) + "</color>\n"
+                          + bonusLine + "\n"
+                          + Part(cleanLine, CarIsClean() ? 1f : 0f) + "\n"
+                          + Part("Dry " + Percent(grade.dry), grade.dry) + "   "
+                          + Part("Waxed " + Percent(grade.waxed), grade.waxed) + "   "
+                          + Part("Polished " + Percent(grade.polished), grade.polished)
+                          + (state == State.Clean ? "\n<size=70%>[A] finish</size>" : ""));
+            return;
+        }
         if (state == State.Clean)
         {
-            shine = car.GetShine();
-            car.ShowLabel("<color=#7CFC7C>Clean!</color> $" + jobPrice + "\n" + bonusLine + garageLine
-                          + "\n<color=#FFE082>Polished " + Mathf.RoundToInt(Mathf.Clamp01(shine / fullShine) * 100f)
+            car.ShowLabel("<color=#7CFC7C>Clean!</color> $" + jobPrice + "\n" + bonusLine
+                          + "\n<color=#FFE082>Polished " + Mathf.RoundToInt(Mathf.Clamp01(looks.shiny / fullShine) * 100f)
                           + "%: tip $" + Tip() + "</color>\n<size=70%>[A] get paid</size>");
             return;
         }
-        car.ShowLabel("Wash for $" + jobPrice + "\n" + bonusLine + garageLine + "\n" + Mathf.RoundToInt(cleanliness * 100f)
-                      + "% / " + Mathf.RoundToInt(jobCleanEnough * 100f) + "% clean");
+        car.ShowLabel("Wash for $" + jobPrice + "\n" + bonusLine + "\n" + cleanLine);
+    }
+
+    // One line of the detailing checklist: green when done, white while going.
+    static string Part(string text, float done)
+    {
+        return done >= 0.985f ? "<color=#7CFC7C>" + text + "</color>" : text;
+    }
+
+    static string Percent(float share)
+    {
+        return Mathf.RoundToInt(share * 100f) + "%";
     }
 
     // The player is near, and the NPC is roughly in front of them (they are looking this way).
@@ -533,7 +645,7 @@ public class NpcCustomer : MonoBehaviour
         if (speechBubble == null)
             return;
         speechBubble.gameObject.SetActive(text != null);
-        if (text != null)
+        if (text != null && speechBubble.text != text)
             speechBubble.text = text;
     }
 

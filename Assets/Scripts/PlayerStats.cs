@@ -11,11 +11,13 @@ public class PlayerStats : MonoBehaviour
     public float food = 100f;
     public int money = 0;
 
-    // How much food is lost per second.
-    public float foodLossPerSecond = 0.5f;
+    // How much food is lost per game minute (see GameClock), so hunger follows the day, not real time.
+    [UnityEngine.Serialization.FormerlySerializedAs("foodLossPerSecond")]
+    public float foodLossPerGameMinute = 0.5f;
 
-    // How much energy is lost per second when starving.
-    public float starvingEnergyLossPerSecond = 1f;
+    // How much energy is lost per game minute when starving.
+    [UnityEngine.Serialization.FormerlySerializedAs("starvingEnergyLossPerSecond")]
+    public float starvingEnergyLossPerGameMinute = 1f;
 
     // Below this much energy the player is tired and moves at tiredSpeed (0.6 = 60% of normal speed).
     public float tiredBelow = 25f;
@@ -63,12 +65,14 @@ public class PlayerStats : MonoBehaviour
 
     void Update()
     {
-        food -= foodLossPerSecond * Time.deltaTime;
+        // Game minutes that passed this frame (no game clock: 1 per second).
+        float gameMinutes = Time.deltaTime * (GameClock.Instance != null ? GameClock.Instance.gameMinutesPerSecond : 1f);
+        food -= foodLossPerGameMinute * gameMinutes;
 
         if (food <= 0f)
         {
             food = 0f;
-            energy -= starvingEnergyLossPerSecond * Time.deltaTime;
+            energy -= starvingEnergyLossPerGameMinute * gameMinutes;
         }
 
         if (energy < 0f)

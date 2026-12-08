@@ -5,8 +5,9 @@ using UnityEngine;
 // the next goal, which the watch shows on its wallet page. The steps:
 //   1. Start with only a sponge and a bucket: wash a car for someone on the street.
 //   2. Buy the water gun in the shop, then the soap nozzle (and refills, sprays, snacks...).
-//   3. Save up and buy the garage: customers then drive their cars to it and pay more.
-//   4. Get the foam cannon, polish a car for a tip, get the turbo nozzle.
+//   3. Polish a car for a tip (towel), then save up and buy the garage: customers then drive their
+//      cars to it for detailing jobs, rated in stars (the better the job, the more it pays).
+//   4. Do a detailing job, get the foam cannon, get 4 stars (with Shine Wax), the turbo nozzle, 5 stars.
 //   5. Wash 10 cars, then the final goal: FinalCars cars washed and FinalMoney in the bank (see Won).
 public static class Progression
 {
@@ -14,6 +15,8 @@ public static class Progression
     public static int CarsWashedInGarage { get; private set; }
     // How many times a customer tipped for a polished car.
     public static int ShineTips { get; private set; }
+    // The best detailing job so far, in stars (0 = none yet).
+    public static int BestStars { get; private set; }
     // The final goal has been reached (the "you did it" screen has been shown; the game goes on).
     public static bool Won { get; set; }
     static readonly HashSet<string> bought = new HashSet<string>();
@@ -30,6 +33,7 @@ public static class Progression
         CarsWashed = 0;
         CarsWashedInGarage = 0;
         ShineTips = 0;
+        BestStars = 0;
         Won = false;
         bought.Clear();
     }
@@ -37,8 +41,9 @@ public static class Progression
     public static IEnumerable<string> BoughtNames => bought;
 
     // Back to how it was in a saved game.
-    public static void Restore(int carsWashed, int carsWashedInGarage, int shineTips, bool won, IEnumerable<string> boughtNames)
+    public static void Restore(int carsWashed, int carsWashedInGarage, int shineTips, int bestStars, bool won, IEnumerable<string> boughtNames)
     {
+        BestStars = bestStars;
         CarsWashed = carsWashed;
         CarsWashedInGarage = carsWashedInGarage;
         ShineTips = shineTips;
@@ -70,6 +75,12 @@ public static class Progression
         ShineTips++;
     }
 
+    // A detailing job was finished with this many stars.
+    public static void Detailed(int stars)
+    {
+        BestStars = Mathf.Max(BestStars, stars);
+    }
+
     static bool GarageOwned => GarageManager.Instance != null && GarageManager.Instance.Owned;
 
     // The next thing to do, in a few words.
@@ -83,6 +94,8 @@ public static class Progression
             return "Buy the Water Gun in the shop ($40)";
         if (!HasBought("Soap Nozzle") && !GarageOwned)
             return "Buy the Soap Nozzle ($25)";
+        if (ShineTips == 0 && !GarageOwned)
+            return "Polish a clean car for a tip (Microfiber Towel)";
         if (!GarageOwned)
         {
             int price = GarageManager.Instance != null ? GarageManager.Instance.Price : 0;
@@ -91,13 +104,15 @@ public static class Progression
                 : "Save up for the garage: $" + money + " / $" + price;
         }
         if (CarsWashedInGarage == 0)
-            return "Wash a car in your garage";
+            return "Do a detailing job in your garage";
         if (!HasBought("Foam Cannon"))
             return "Buy the Foam Cannon ($60)";
-        if (ShineTips == 0)
-            return "Polish a clean car for a tip (Microfiber Towel or Shine Wax)";
+        if (BestStars < 4)
+            return "Get 4 stars on a detailing job (wax it with Shine Wax!)";
         if (!HasBought("Turbo Nozzle"))
             return "Buy the Turbo Nozzle ($45)";
+        if (BestStars < 5)
+            return "Get 5 stars: clean, dry, wax and polish all of it";
         if (CarsWashed < 10)
             return "Wash 10 cars: " + CarsWashed + " / 10";
         return "Final goal: " + Mathf.Min(CarsWashed, FinalCars) + " / " + FinalCars + " cars and $"

@@ -39,9 +39,6 @@ public class GarageManager : MonoBehaviour
     public float sidewalkHeight = 0.2f;
     public float doorZ = -9.4f;
 
-    // Paid extra for a wash in the garage (0.25 = a quarter of the price on top).
-    [Range(0f, 1f)] public float garageBonus = 0.25f;
-
     public bool Owned { get; private set; }
     public int Price => key != null ? key.price : 0;
 
@@ -100,7 +97,7 @@ public class GarageManager : MonoBehaviour
         Camera head = Camera.main;
         if (head != null)
             ShopPopup.Show(head.transform.position + head.transform.forward * 1.2f,
-                "Garage unlocked!\n<size=70%>Customers now drive their cars here\nand pay " + Mathf.RoundToInt(garageBonus * 100) + "% more</size>", ShopPopup.Green);
+                "Garage unlocked!\n<size=70%>Customers now bring their cars here\nfor detailing: up to double pay</size>", ShopPopup.Green);
     }
 
     IEnumerator OpenDoor()
@@ -146,6 +143,12 @@ public class GarageManager : MonoBehaviour
     public void ReleaseAll()
     {
         reservedBy = null;
+    }
+
+    // The garage is owned and nobody else's car is in it (so this customer could bring theirs).
+    public bool IsFreeFor(NpcCustomer customer)
+    {
+        return Owned && (reservedBy == null || reservedBy == customer);
     }
 
     public bool TryReserve(NpcCustomer customer)

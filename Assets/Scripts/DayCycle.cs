@@ -116,10 +116,10 @@ public class DayCycle : MonoBehaviour
         float hour = clock.HourOfDay;
         if (hour < closeHour)
             return;
-        // Closed: cars that are already clean are paid for now (no more polishing).
+        // Closed: street cars that are already clean are paid for now (no more polishing).
         foreach (NpcCustomer customer in customers)
             if (customer != null)
-                customer.FinishForTheDay();
+                customer.ClosingTime();
         if (hour >= closeHour + lateHours || !AnyJobGoing())
             EndDay();
     }
@@ -169,6 +169,10 @@ public class DayCycle : MonoBehaviour
 
     void EndDay(string title = null, string note = null)
     {
+        // Cars that are clean are paid for as they are.
+        foreach (NpcCustomer customer in customers)
+            if (customer != null)
+                customer.FinishForTheDay();
         ending = true;
         int cars = Progression.CarsWashed - carsAtDayStart;
         int earned = stats != null ? stats.EarnedToday : 0;
