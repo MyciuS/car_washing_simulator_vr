@@ -2,6 +2,11 @@ using UnityEngine;
 
 internal static class NpcStandingPose
 {
+    public static Quaternion Glance(Transform head, Quaternion restRotation, Vector3 up, float angle)
+    {
+        return Quaternion.AngleAxis(angle, head.parent.InverseTransformDirection(up)) * restRotation;
+    }
+
     public static void RelaxArms(Animator animator)
     {
         RelaxArm(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm);

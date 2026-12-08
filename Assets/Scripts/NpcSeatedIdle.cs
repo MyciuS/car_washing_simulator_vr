@@ -7,6 +7,8 @@ public class NpcSeatedIdle : MonoBehaviour
     // The marker is the surface of the step, facing out from the house.
     public Transform seat;
     Animator animator;
+    Transform head;
+    Quaternion seatedHeadRotation;
     readonly List<Transform> bones = new List<Transform>();
     readonly List<Quaternion> rest = new List<Quaternion>();
 
@@ -25,6 +27,8 @@ public class NpcSeatedIdle : MonoBehaviour
             bones.Add(bone);
             rest.Add(bone.localRotation);
         }
+        head = animator.GetBoneTransform(HumanBodyBones.Head);
+        if (head != null) seatedHeadRotation = head.localRotation;
         animator.enabled = false;
     }
 
@@ -38,8 +42,11 @@ public class NpcSeatedIdle : MonoBehaviour
             HumanBodyBones.LeftToes, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, -1f);
         PoseSide(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot,
             HumanBodyBones.RightToes, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, 1f);
-        Transform head = animator.GetBoneTransform(HumanBodyBones.Head);
-        if (head != null) head.localRotation *= Quaternion.Euler(0f, Mathf.Sin(Time.time * 0.45f) * 8f, 0f);
+        if (head != null)
+        {
+            float glance = Mathf.Sin(Time.time * 0.45f) * 8f;
+            head.localRotation = NpcStandingPose.Glance(head, seatedHeadRotation, seat.up, glance);
+        }
     }
 
     void PoseSide(HumanBodyBones thighId, HumanBodyBones shinId, HumanBodyBones footId, HumanBodyBones toesId,

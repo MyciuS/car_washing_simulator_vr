@@ -48,22 +48,19 @@ public sealed class NpcCustomerVisual : MonoBehaviour
 
     void LateUpdate()
     {
-        float cadence = Mathf.Clamp(walker.MoveSpeed / 1.2f, 0.35f, 1.25f);
-        animator.speed = Mathf.MoveTowards(animator.speed, cadence, Time.deltaTime * 3f);
-        standingBlend = Mathf.MoveTowards(standingBlend, walker.IsMoving ? 0f : 1f, Time.deltaTime * 5f);
+        animator.speed = walker.WalkAnimationSpeed;
+        standingBlend = Mathf.MoveTowards(standingBlend, walker.IsMoving ? 0f : 1f, Time.deltaTime * 7f);
         if (standingBlend == 0f)
             return;
 
+        float glance = Mathf.Sin(Time.time * 0.9f + motionPhase * Mathf.PI * 2f) * 9f;
         foreach (var (bone, rotation) in standingPose)
-            bone.localRotation = Quaternion.Slerp(bone.localRotation, rotation, standingBlend);
+        {
+            Quaternion idle = bone == head ? NpcStandingPose.Glance(bone, rotation, transform.up, glance) : rotation;
+            bone.localRotation = Quaternion.Slerp(bone.localRotation, idle, standingBlend);
+        }
 
         if (hips != null)
             hips.localPosition = Vector3.Lerp(hips.localPosition, standingHipsPosition, standingBlend);
-
-        if (head != null)
-        {
-            float glance = Mathf.Sin(Time.time * 0.9f + motionPhase * Mathf.PI * 2f) * 9f;
-            head.rotation = Quaternion.AngleAxis(glance * standingBlend, transform.up) * head.rotation;
-        }
     }
 }

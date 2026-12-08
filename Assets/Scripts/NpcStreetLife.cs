@@ -9,6 +9,7 @@ public class NpcStreetLife : MonoBehaviour
     public bool IsResting { get; private set; }
 
     NpcWalker walker;
+    Animator animator;
     readonly List<Transform> bones = new List<Transform>();
     readonly List<Quaternion> restRotations = new List<Quaternion>();
     Transform hips;
@@ -22,7 +23,7 @@ public class NpcStreetLife : MonoBehaviour
     void Awake()
     {
         walker = GetComponent<NpcWalker>();
-        Animator animator = GetComponent<Animator>();
+        animator = GetComponent<Animator>();
         if (!animator.isHuman)
         {
             enabled = false;
@@ -70,17 +71,19 @@ public class NpcStreetLife : MonoBehaviour
             IsResting = pausing;
         }
 
-        blend = Mathf.MoveTowards(blend, IsResting || !walker.IsMoving ? 1f : 0f, Time.deltaTime * 4f);
+        animator.speed = walker.WalkAnimationSpeed;
+        blend = Mathf.MoveTowards(blend, IsResting || !walker.IsMoving ? 1f : 0f, Time.deltaTime * 7f);
         if (blend <= 0f) return;
+        float glance = Mathf.Sin((Time.time - restStarted) * 1.3f) * 18f;
         for (int i = 0; i < bones.Count; i++)
-            bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, restRotations[i], blend);
+        {
+            Transform bone = bones[i];
+            Quaternion idle = restRotations[i];
+            if (bone == head) idle = NpcStandingPose.Glance(bone, idle, transform.up, glance);
+            bone.localRotation = Quaternion.Slerp(bone.localRotation, idle, blend);
+        }
         if (hips != null)
             hips.localPosition = Vector3.Lerp(hips.localPosition, restHipsPosition, blend);
-        if (head != null)
-        {
-            float glance = Mathf.Sin((Time.time - restStarted) * 1.3f) * 18f;
-            head.rotation = Quaternion.AngleAxis(glance * blend, transform.up) * head.rotation;
-        }
     }
 
     void OnDisable()

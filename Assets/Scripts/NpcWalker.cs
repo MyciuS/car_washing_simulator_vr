@@ -9,6 +9,10 @@ using UnityEngine;
 // when it looks for the ground.
 public class NpcWalker : MonoBehaviour
 {
+    const float ArrivalDistance = 0.3f;
+    const float ObstacleRadius = 0.24f;
+    const float ObstacleLookAhead = 0.65f;
+
     public NpcRoute route;
     public float walkSpeed = 1.2f;
     // How fast the NPC turns, in degrees per second.
@@ -27,6 +31,7 @@ public class NpcWalker : MonoBehaviour
     bool goingSomewhere;
     Vector3 destination;
     Vector3? faceTowards;
+    Vector3? obstacleDetour;
     // How long someone has been in the way, and until when we are walking around them.
     float blockedTime;
     float goAroundUntil;
@@ -35,6 +40,7 @@ public class NpcWalker : MonoBehaviour
     public bool HasArrived { get; private set; }
     public float MoveSpeed { get; private set; }
     public bool IsMoving => MoveSpeed > 0.01f;
+    public float WalkAnimationSpeed => Mathf.Clamp(walkSpeed / 1.2f, 0.72f, 1.25f);
     public bool IsPausingOnRoute => !standingStill && !goingSomewhere && Time.time < resumeRouteAt;
 
     void OnEnable()
@@ -69,6 +75,7 @@ public class NpcWalker : MonoBehaviour
         resumeRouteAt = 0f;
         blockedTime = 0f;
         goAroundUntil = 0f;
+        obstacleDetour = null;
         if (route != null && route.Count > 0)
             nextPoint = route.NextPointFrom(transform.position, transform.forward, out routeDirection);
     }
@@ -83,6 +90,7 @@ public class NpcWalker : MonoBehaviour
         faceTowards = null;
         blockedTime = 0f;
         goAroundUntil = 0f;
+        obstacleDetour = null;
     }
 
     // Stop walking and stand where it is.
@@ -122,19 +130,25 @@ public class NpcWalker : MonoBehaviour
         Vector3 toTarget = target - transform.position;
         toTarget.y = 0f;
         float distance = toTarget.magnitude;
-        if (distance < 0.3f)
+        if (distance < ArrivalDistance)
         {
             if (goingSomewhere)
+            {
                 HasArrived = true;
-            else
-                AdvanceRoute();
-            return;
+                return;
+            }
+            AdvanceRoute();
+            if (Time.time < resumeRouteAt) return;
+            toTarget = route.GetPoint(nextPoint) - transform.position;
+            toTarget.y = 0f;
         }
 
         // Someone has been in the way for a while: walk around them, a bit to the right.
         bool retracing = route != null && route.retrace && !goingSomewhere;
         float bypassAngle = retracing ? 35f : 70f;
         Vector3 heading = Time.time < goAroundUntil ? Quaternion.Euler(0f, bypassAngle, 0f) * toTarget : toTarget;
+        heading = AvoidObstacles(heading);
+        if (heading.sqrMagnitude < 0.0001f) return;
         TurnTowards(heading);
 
         bool blocked = SomeoneInTheWay();
@@ -158,21 +172,64 @@ public class NpcWalker : MonoBehaviour
             blockedTime = 0f;
         }
 
-        // Walk only roughly in the direction we face (no walking sideways), and not into anyone.
+        // Keep a steady pace between turns and stop as soon as the route calls for a pause.
         float turnAngle = Vector3.Angle(transform.forward, heading);
-        if (turnAngle < 45f && !blocked && Time.deltaTime > 0f)
+        if (turnAngle < 25f && !blocked && Time.deltaTime > 0f)
         {
-            float speed = retracing ? walkSpeed * Mathf.Lerp(0.42f, 1f, 1f - turnAngle / 45f) : walkSpeed;
-            if (retracing && (nextPoint == 0 || nextPoint == route.Count - 1))
-                speed *= Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(0.3f, 1.3f, distance));
-            Vector3 step = transform.forward * Mathf.Min(speed * Time.deltaTime, distance);
+            Vector3 step = heading.normalized * Mathf.Min(walkSpeed * Time.deltaTime, heading.magnitude);
             transform.position = OnGround(transform.position + step);
             MoveSpeed = step.magnitude / Time.deltaTime;
         }
     }
 
+    Vector3 AvoidObstacles(Vector3 toTarget)
+    {
+        Vector3 position = transform.position;
+        if (obstacleDetour.HasValue)
+        {
+            Vector3 toDetour = obstacleDetour.Value - position;
+            toDetour.y = 0f;
+            if (toDetour.sqrMagnitude > 0.04f && !CastObstacle(toDetour, ObstacleLookAhead, out _))
+                return toDetour;
+            obstacleDetour = null;
+        }
+
+        if (!CastObstacle(toTarget, ObstacleLookAhead, out RaycastHit hit)) return toTarget;
+
+        // Use the nearest reachable corner, leaving enough room for the character's shoulders.
+        Bounds bounds = hit.collider.bounds;
+        bounds.Expand(2f * (ObstacleRadius + 0.23f));
+        Vector3 target = position + toTarget;
+        float best = float.PositiveInfinity;
+        Vector3 routeAround = Vector3.zero;
+        for (int corner = 0; corner < 4; corner++)
+        {
+            var point = new Vector3((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
+                position.y, (corner & 2) == 0 ? bounds.min.z : bounds.max.z);
+            Vector3 offset = point - position;
+            float length = offset.magnitude;
+            float cost = length + Vector3.Distance(point, target);
+            if (length < 0.36f || length > 9f || cost >= best || CastObstacle(offset, length, out _))
+                continue;
+
+            best = cost;
+            routeAround = offset;
+            obstacleDetour = point;
+        }
+        return routeAround;
+    }
+
+    bool CastObstacle(Vector3 direction, float maximumDistance, out RaycastHit hit)
+    {
+        Vector3 feet = transform.position;
+        return Physics.CapsuleCast(feet + Vector3.up * 0.52f, feet + Vector3.up * 1.35f,
+            ObstacleRadius, direction.normalized, out hit, Mathf.Min(maximumDistance, direction.magnitude),
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+    }
+
     void AdvanceRoute()
     {
+        obstacleDetour = null;
         if (!route.retrace)
         {
             nextPoint = (nextPoint + 1) % route.Count;
