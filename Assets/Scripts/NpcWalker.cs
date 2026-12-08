@@ -31,6 +31,7 @@ public class NpcWalker : MonoBehaviour
 
     // True once a GoTo walk has reached its destination.
     public bool HasArrived { get; private set; }
+    public bool IsMoving { get; private set; }
 
     void OnEnable()
     {
@@ -39,6 +40,7 @@ public class NpcWalker : MonoBehaviour
 
     void OnDisable()
     {
+        IsMoving = false;
         allWalkers.Remove(this);
     }
 
@@ -84,6 +86,7 @@ public class NpcWalker : MonoBehaviour
 
     void Update()
     {
+        IsMoving = false;
         if (standingStill || HasArrived && goingSomewhere)
         {
             if (faceTowards.HasValue)
@@ -144,6 +147,7 @@ public class NpcWalker : MonoBehaviour
         {
             Vector3 step = transform.forward * Mathf.Min(walkSpeed * Time.deltaTime, toTarget.magnitude);
             transform.position = OnGround(transform.position + step);
+            IsMoving = step.sqrMagnitude > 0f;
         }
     }
 
