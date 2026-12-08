@@ -2573,8 +2573,6 @@ MonoBehaviour:
   polishedSmoothness: 0.95
   wetSmoothness: 0.95
   wetDarkening: 0.4
-  beadAmount: 0.12
-  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
@@ -19008,8 +19006,6 @@ MonoBehaviour:
   polishedSmoothness: 0.95
   wetSmoothness: 0.95
   wetDarkening: 0.4
-  beadAmount: 0.12
-  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
@@ -19963,8 +19959,6 @@ MonoBehaviour:
   polishedSmoothness: 0.95
   wetSmoothness: 0.95
   wetDarkening: 0.4
-  beadAmount: 0.12
-  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
@@ -22275,8 +22269,6 @@ MonoBehaviour:
   polishedSmoothness: 0.95
   wetSmoothness: 0.95
   wetDarkening: 0.4
-  beadAmount: 0.12
-  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
@@ -33765,8 +33757,6 @@ MonoBehaviour:
   polishedSmoothness: 0.95
   wetSmoothness: 0.95
   wetDarkening: 0.4
-  beadAmount: 0.12
-  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
@@ -47737,8 +47727,6 @@ MonoBehaviour:
   polishedSmoothness: 0.95
   wetSmoothness: 0.95
   wetDarkening: 0.4
-  beadAmount: 0.12
-  beadColor: {r: 0.85, g: 0.9, b: 0.95, a: 1}
   dryingTime: 120
   soapThatSticks: 0.12
   soapRunSpeed: 0.25
