@@ -59,6 +59,12 @@ public class NpcStreetPopulation : MonoBehaviour
                 continue;
             }
 
+            if (streetWalkers == 1)
+            {
+                SpawnWalker(i, route, template.transform.position, template.transform.forward);
+                continue;
+            }
+
             // Randomize within separate stretches so pedestrians do not spawn together.
             float distance = Mathf.Repeat(offset + (i + Random.Range(0.2f, 0.8f)) * length / streetWalkers, length);
             int segment = 0;
