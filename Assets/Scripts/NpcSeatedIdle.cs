@@ -4,11 +4,26 @@ using UnityEngine;
 [RequireComponent(typeof(Animator))]
 public class NpcSeatedIdle : MonoBehaviour
 {
+    const float GreetingDistance = 2.8f;
+    const float GreetingResetDistance = 4f;
+    const float GreetingSeconds = 4.5f;
+
+    static readonly string[] Greetings =
+    {
+        "Hey there!",
+        "The car wash is\njust down the street.",
+        "Those cars could\nuse a wash."
+    };
+
     // The marker is the surface of the step, facing out from the house.
     public Transform seat;
     Animator animator;
     Transform head;
     Quaternion seatedHeadRotation;
+    Transform playerHead;
+    int nextGreeting;
+    bool greeted;
+    float greetingEndsAt;
     readonly List<Transform> bones = new List<Transform>();
     readonly List<Quaternion> rest = new List<Quaternion>();
 
@@ -47,6 +62,33 @@ public class NpcSeatedIdle : MonoBehaviour
             float glance = Mathf.Sin(Time.time * 0.45f) * 8f;
             head.localRotation = NpcStandingPose.Glance(head, seatedHeadRotation, seat.up, glance);
         }
+        GreetPlayer();
+    }
+
+    void GreetPlayer()
+    {
+        if (head == null) return;
+        if (playerHead == null) playerHead = Camera.main?.transform;
+        if (playerHead == null) return;
+
+        Vector3 toPlayer = playerHead.position - transform.position;
+        toPlayer.y = 0f;
+        float distanceSquared = toPlayer.sqrMagnitude;
+        if (distanceSquared > GreetingResetDistance * GreetingResetDistance)
+        {
+            greeted = false;
+            return;
+        }
+
+        if (greeted || Time.time < greetingEndsAt || distanceSquared > GreetingDistance * GreetingDistance ||
+            Vector3.Dot(transform.forward, toPlayer) <= 0f ||
+            Vector3.Dot(playerHead.forward, -toPlayer.normalized) <= 0.5f) return;
+
+        Vector3 captionPosition = head.position + Vector3.up * 0.22f + transform.forward * 0.2f;
+        ShopPopup.Show(captionPosition, Greetings[nextGreeting], Color.white, GreetingSeconds, riseSpeed: 0f);
+        nextGreeting = (nextGreeting + 1) % Greetings.Length;
+        greetingEndsAt = Time.time + GreetingSeconds;
+        greeted = true;
     }
 
     void PoseSide(HumanBodyBones thighId, HumanBodyBones shinId, HumanBodyBones footId, HumanBodyBones toesId,
