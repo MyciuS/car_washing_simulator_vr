@@ -40,7 +40,7 @@ public class NpcWalker : MonoBehaviour
     public bool HasArrived { get; private set; }
     public float MoveSpeed { get; private set; }
     public bool IsMoving => MoveSpeed > 0.01f;
-    public float WalkAnimationSpeed => Mathf.Clamp(walkSpeed / 1.2f, 0.72f, 1.25f);
+    public float WalkAnimationSpeed => IsMoving ? Mathf.Clamp(walkSpeed / 1.2f, 0.72f, 1.25f) : 0f;
     public bool IsPausingOnRoute => !standingStill && !goingSomewhere && Time.time < resumeRouteAt;
 
     void OnEnable()
@@ -97,6 +97,7 @@ public class NpcWalker : MonoBehaviour
     public void StandStill()
     {
         standingStill = true;
+        MoveSpeed = 0f;
     }
 
     // While standing, turn to look at this point (null = don't turn).
@@ -151,7 +152,7 @@ public class NpcWalker : MonoBehaviour
         if (heading.sqrMagnitude < 0.0001f) return;
         TurnTowards(heading);
 
-        bool blocked = SomeoneInTheWay();
+        bool blocked = SomeoneInTheWay(heading.normalized);
         if (blocked)
         {
             // Someone is standing where we want to stop: close enough.
@@ -259,23 +260,23 @@ public class NpcWalker : MonoBehaviour
     }
 
     // Is the player or another NPC right in front of us?
-    bool SomeoneInTheWay()
+    bool SomeoneInTheWay(Vector3 heading)
     {
-        if (playerHead != null && IsInFront(playerHead.position))
+        if (playerHead != null && IsInFront(playerHead.position, heading))
             return true;
         foreach (NpcWalker other in allWalkers)
         {
-            if (other != this && IsInFront(other.transform.position))
+            if (other != this && IsInFront(other.transform.position, heading))
                 return true;
         }
         return false;
     }
 
-    bool IsInFront(Vector3 position)
+    bool IsInFront(Vector3 position, Vector3 heading)
     {
         Vector3 offset = position - transform.position;
         offset.y = 0f;
-        return offset.magnitude < personalSpace && Vector3.Dot(offset.normalized, transform.forward) > 0.5f;
+        return offset.magnitude < personalSpace && Vector3.Dot(offset.normalized, heading) > 0.5f;
     }
 
     // The same spot, moved up or down onto the ground (sidewalk, road, car wash floor...).
