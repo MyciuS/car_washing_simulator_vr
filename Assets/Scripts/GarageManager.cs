@@ -57,7 +57,10 @@ public class GarageManager : MonoBehaviour
         if (equipment != null)
             equipment.SetActive(false);
         if (key != null)
+        {
             key.onBought.AddListener(Unlock);
+            key.sendToDesk = false; // it goes into the pocket (PocketKey)
+        }
     }
 
     void OnDestroy()

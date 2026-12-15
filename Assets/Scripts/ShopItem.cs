@@ -9,6 +9,8 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 // Something for sale in the shop. Grabbing it buys it: the price is taken from the player's money
 // and the item is theirs to use. Without enough money it can't be picked up (it stays on the shelf
 // and a red "Need $.." pops up). After it is bought, a new one appears on the shelf.
+// A bought tool or soap goes straight to the player's desk (the garage workbench once the garage is
+// owned); food stays in the hand, to eat it there.
 // Until it is bought, sockets (like the gun's nozzle socket) ignore it, so walking past the shelf
 // with a gun doesn't snap an unpaid nozzle onto it.
 // Put this on the item, next to its XR Grab Interactable.
@@ -22,6 +24,9 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
     public float restockSeconds = 2f;
     // Runs once this item is bought (for example the garage key unlocks the garage).
     public UnityEngine.Events.UnityEvent onBought = new UnityEngine.Events.UnityEvent();
+    // Bought, it goes to the player's desk (see SaveGame.PutOnStorageDesk). Off for things that aren't
+    // kept there (the garage key); food is never sent.
+    public bool sendToDesk = true;
 
     // True once the player has paid for this one.
     public bool IsBought { get; private set; }
@@ -105,13 +110,37 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
         }
 
         IsBought = true;
-        ShopPopup.Show(transform.position, itemName + "\n-$" + price, ShopPopup.Green);
+        bool toDesk = sendToDesk && GetComponent<Food>() == null;
+        ShopPopup.Show(transform.position, itemName + "\n-$" + price + (toDesk ? "\n<size=70%>Sent to your desk</size>" : ""), ShopPopup.Green);
         if (Sfx.Lib != null)
             Sfx.Play(Sfx.Lib.purchase, transform.position, 0.9f);
         Progression.Bought(itemName);
         if (restockSeconds >= 0f)
             Restock();
         onBought.Invoke();
+        if (toDesk)
+            StartCoroutine(SendToDesk(args.interactorObject));
+    }
+
+    // Out of the hand and onto the player's desk.
+    IEnumerator SendToDesk(IXRSelectInteractor interactor)
+    {
+        // (Letting go during the grab itself confuses the interaction manager, so wait a frame.)
+        yield return null;
+        if (interactable.isSelected)
+            interactable.interactionManager.SelectExit(interactor, (IXRSelectInteractable)interactable);
+        yield return null;
+        // Back to how it stood on the shelf, then onto the desk like the things from a saved game.
+        transform.rotation = shelfRotation;
+        if (body != null)
+        {
+            body.isKinematic = shelfKinematic;
+            body.useGravity = shelfGravity;
+        }
+        if (!SaveGame.PutOnStorageDesk(gameObject))
+            yield break;
+        if (Sfx.Lib != null)
+            Sfx.Play(Sfx.Lib.click, transform.position, 0.6f);
     }
 
     // Not bought: let go of it and put it back where it was on the shelf.
