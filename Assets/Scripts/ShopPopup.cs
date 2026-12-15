@@ -10,13 +10,16 @@ public class ShopPopup : MonoBehaviour
     public static readonly Color Red = new Color(1f, 0.4f, 0.35f);
     public static readonly Color Yellow = new Color(1f, 0.85f, 0.3f);
 
-    const float LifeSeconds = 1.8f;
+    const float DefaultLifeSeconds = 1.8f;
 
     TextMeshPro text;
     float startTime;
+    float lifeSeconds;
+    float riseSpeed;
     Color color;
 
-    public static void Show(Vector3 position, string message, Color color)
+    public static void Show(Vector3 position, string message, Color color,
+        float lifeSeconds = DefaultLifeSeconds, float riseSpeed = 0.12f)
     {
         GameObject go = new GameObject("Popup");
         go.transform.position = position + Vector3.up * 0.15f;
@@ -31,19 +34,21 @@ public class ShopPopup : MonoBehaviour
         popup.text.outlineColor = new Color32(0, 0, 0, 200);
         popup.text.rectTransform.sizeDelta = new Vector2(1f, 0.3f);
         popup.color = color;
+        popup.lifeSeconds = lifeSeconds;
+        popup.riseSpeed = riseSpeed;
         popup.startTime = Time.time;
         popup.FacePlayer();
     }
 
     void Update()
     {
-        float t = (Time.time - startTime) / LifeSeconds;
+        float t = (Time.time - startTime) / lifeSeconds;
         if (t >= 1f)
         {
             Destroy(gameObject);
             return;
         }
-        transform.position += Vector3.up * (0.12f * Time.deltaTime);
+        transform.position += Vector3.up * (riseSpeed * Time.deltaTime);
         text.color = new Color(color.r, color.g, color.b, 1f - t * t);
         FacePlayer();
     }

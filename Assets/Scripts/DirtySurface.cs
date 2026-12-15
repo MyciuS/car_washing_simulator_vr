@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // A painted surface covered in dirt that can be cleaned: one side of the test car,
@@ -216,42 +217,54 @@ public class DirtySurface : MonoBehaviour
         Vector2 size = new Vector2(width, height);
         Collider[] carColliders = CarRoot().GetComponentsInChildren<Collider>();
         Physics.SyncTransforms();
+        List<Vector3> toolSpots = ToolSpots(carColliders);
+        // Rays from inside the car have to hit its panels from behind (see CanReach).
+        bool hitBackfaces = Physics.queriesHitBackfaces;
+        Physics.queriesHitBackfaces = true;
 
-        for (int t = 0; t < triangles.Length; t += 3)
+        try
         {
-            // The triangle in texture pixels, and in the world.
-            Vector2 a = Vector2.Scale(uvs[triangles[t]], size);
-            Vector2 b = Vector2.Scale(uvs[triangles[t + 1]], size);
-            Vector2 c = Vector2.Scale(uvs[triangles[t + 2]], size);
-            Vector3 pa = transform.TransformPoint(vertices[triangles[t]]);
-            Vector3 pb = transform.TransformPoint(vertices[triangles[t + 1]]);
-            Vector3 pc = transform.TransformPoint(vertices[triangles[t + 2]]);
-            float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
-            if (Mathf.Abs(area) < 1e-9f)
-                continue;
-            bool canReach = CanReach(pa, pb, pc, carColliders);
-
-            int minX = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x))));
-            int maxX = Mathf.Min(width - 1, Mathf.CeilToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x))));
-            int minY = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.y, Mathf.Min(b.y, c.y))));
-            int maxY = Mathf.Min(height - 1, Mathf.CeilToInt(Mathf.Max(a.y, Mathf.Max(b.y, c.y))));
-            for (int y = minY; y <= maxY; y++)
+            for (int t = 0; t < triangles.Length; t += 3)
             {
-                for (int x = minX; x <= maxX; x++)
+                // The triangle in texture pixels, and in the world.
+                Vector2 a = Vector2.Scale(uvs[triangles[t]], size);
+                Vector2 b = Vector2.Scale(uvs[triangles[t + 1]], size);
+                Vector2 c = Vector2.Scale(uvs[triangles[t + 2]], size);
+                Vector3 pa = transform.TransformPoint(vertices[triangles[t]]);
+                Vector3 pb = transform.TransformPoint(vertices[triangles[t + 1]]);
+                Vector3 pc = transform.TransformPoint(vertices[triangles[t + 2]]);
+                float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+                if (Mathf.Abs(area) < 1e-9f)
+                    continue;
+                bool canReach = CanReach(pa, pb, pc, carColliders, toolSpots);
+
+                int minX = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x))));
+                int maxX = Mathf.Min(width - 1, Mathf.CeilToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x))));
+                int minY = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.y, Mathf.Min(b.y, c.y))));
+                int maxY = Mathf.Min(height - 1, Mathf.CeilToInt(Mathf.Max(a.y, Mathf.Max(b.y, c.y))));
+                for (int y = minY; y <= maxY; y++)
                 {
-                    // How much of each corner this pixel is made of (all three >= 0 means inside).
-                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
-                    float wb = ((p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y)) / area;
-                    float wc = ((b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y)) / area;
-                    float wa = 1f - wb - wc;
-                    if (wa < 0f || wb < 0f || wc < 0f)
-                        continue;
-                    int i = y * width + x;
-                    pixelPosition[i] = pa * wa + pb * wb + pc * wc;
-                    onSurface[i] = true;
-                    reachable[i] = canReach;
+                    for (int x = minX; x <= maxX; x++)
+                    {
+                        // How much of each corner this pixel is made of (all three >= 0 means inside).
+                        Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                        float wb = ((p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y)) / area;
+                        float wc = ((b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y)) / area;
+                        float wa = 1f - wb - wc;
+                        if (wa < 0f || wb < 0f || wc < 0f)
+                            continue;
+                        int i = y * width + x;
+                        pixelPosition[i] = pa * wa + pb * wb + pc * wc;
+                        onSurface[i] = true;
+                        reachable[i] = canReach;
+                    }
                 }
             }
+        }
+        finally
+        {
+            // (Back off even if something above throws: every other raycast in the game depends on it.)
+            Physics.queriesHitBackfaces = hitBackfaces;
         }
 
         // Grow each piece 2 pixels into the empty space around it, so no lines show along its edges.
@@ -354,24 +367,85 @@ public class DirtySurface : MonoBehaviour
         box.center = new Vector3(bounds.center.x, bounds.min.y + (bottom + height / 2f) / scale.y, bounds.center.z);
     }
 
-    static readonly RaycastHit[] reachHits = new RaycastHit[8];
+    static readonly RaycastHit[] reachHits = new RaycastHit[32];
+
+    // Spots around the car where a player can stand or hold a tool: a ring just outside the car at
+    // knee, waist and head height, and a few above the roof.
+    List<Vector3> ToolSpots(Collider[] carColliders)
+    {
+        Bounds car = GetComponent<Renderer>().bounds;
+        foreach (Collider c in carColliders)
+            if (c.enabled && !c.isTrigger)
+                car.Encapsulate(c.bounds);
+        var spots = new List<Vector3>();
+        float acrossX = car.extents.x + 0.8f, acrossZ = car.extents.z + 0.8f;
+        foreach (float above in new[] { 0.25f, 0.9f, 1.7f })
+        {
+            for (int k = 0; k < 16; k++)
+            {
+                float angle = k * Mathf.PI / 8f;
+                spots.Add(new Vector3(car.center.x + Mathf.Cos(angle) * acrossX, car.min.y + above, car.center.z + Mathf.Sin(angle) * acrossZ));
+            }
+        }
+        Vector3 overRoof = new Vector3(car.center.x, car.max.y + 1f, car.center.z);
+        spots.Add(overRoof);
+        spots.Add(overRoof + Vector3.right * car.extents.x + Vector3.forward * car.extents.z);
+        spots.Add(overRoof - Vector3.right * car.extents.x - Vector3.forward * car.extents.z);
+        return spots;
+    }
 
     // Can the player reach this triangle of the car with a tool? Not if it faces down (under the car),
-    // and not if looking straight out of it you run into the car itself (it is on the inside of the car).
-    static bool CanReach(Vector3 a, Vector3 b, Vector3 c, Collider[] carColliders)
+    // not if looking straight out of it you run into the car itself (it is on the inside of the car),
+    // and only if it is in sight of a spot around the car. (Looking straight out isn't enough on its own:
+    // that ray can slip out through a gap, under the car or through the grille, from a place no tool gets to.)
+    // Ray hits on back faces must be on (see FindPixelPositions), or a ray from inside the car would go
+    // straight through its panels and windows.
+    static bool CanReach(Vector3 a, Vector3 b, Vector3 c, Collider[] carColliders, List<Vector3> toolSpots)
     {
         Vector3 normal = Vector3.Cross(b - a, c - a).normalized;
         if (normal.y < -0.6f)
             return false;
-        Vector3 center = (a + b + c) / 3f;
-        int count = Physics.RaycastNonAlloc(center + normal * 0.01f, normal, reachHits, 3f,
+        Vector3 start = (a + b + c) / 3f + normal * 0.01f;
+        if (HitsCar(start, normal, 3f, carColliders))
+            return false;
+        // The spots it faces most first: those are the likeliest to be in sight, so most triangles stop early.
+        int candidates = 0;
+        foreach (Vector3 spot in toolSpots)
+        {
+            Vector3 toSpot = (spot - start).normalized;
+            float facing = Vector3.Dot(toSpot, normal);
+            if (facing <= 0.15f)
+                continue;
+            if (candidates == spotOrder.Length)
+                break;
+            spotOrder[candidates] = spot;
+            spotFacing[candidates] = -facing;
+            candidates++;
+        }
+        System.Array.Sort(spotFacing, spotOrder, 0, candidates);
+        for (int k = 0; k < candidates; k++)
+        {
+            Vector3 toSpot = spotOrder[k] - start;
+            float distance = toSpot.magnitude;
+            if (!HitsCar(start, toSpot / distance, distance, carColliders))
+                return true;
+        }
+        return false;
+    }
+
+    static readonly Vector3[] spotOrder = new Vector3[64];
+    static readonly float[] spotFacing = new float[64];
+
+    static bool HitsCar(Vector3 start, Vector3 direction, float distance, Collider[] carColliders)
+    {
+        int count = Physics.RaycastNonAlloc(start, direction, reachHits, distance,
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         for (int h = 0; h < count; h++)
         {
             if (System.Array.IndexOf(carColliders, reachHits[h].collider) >= 0)
-                return false;
+                return true;
         }
-        return true;
+        return false;
     }
 
     // For every pixel, finds the neighbouring pixel that is lowest on the car: that is where soap runs to.

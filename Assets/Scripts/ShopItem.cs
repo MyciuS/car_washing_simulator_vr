@@ -9,6 +9,8 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 // Something for sale in the shop. Grabbing it buys it: the price is taken from the player's money
 // and the item is theirs to use. Without enough money it can't be picked up (it stays on the shelf
 // and a red "Need $.." pops up). After it is bought, a new one appears on the shelf.
+// A bought tool or soap goes straight to the player's desk (the garage workbench once the garage is
+// owned); food stays in the hand, to eat it there.
 // Until it is bought, sockets (like the gun's nozzle socket) ignore it, so walking past the shelf
 // with a gun doesn't snap an unpaid nozzle onto it.
 // Put this on the item, next to its XR Grab Interactable.
@@ -22,6 +24,9 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
     public float restockSeconds = 2f;
     // Runs once this item is bought (for example the garage key unlocks the garage).
     public UnityEngine.Events.UnityEvent onBought = new UnityEngine.Events.UnityEvent();
+    // Bought, it goes to the player's desk (see SaveGame.PutOnStorageDesk). Off for things that aren't
+    // kept there (the garage key); food is never sent.
+    public bool sendToDesk = true;
 
     // True once the player has paid for this one.
     public bool IsBought { get; private set; }
@@ -71,16 +76,17 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
     }
 
     // The filters: while the item is still for sale, only hands may hover or grab it, not sockets.
-    public bool canProcess => isActiveAndEnabled && !IsBought;
+    // While a bought one is on its way to the desk, nothing may (not the other hand, not the gun's socket).
+    public bool canProcess => isActiveAndEnabled && (!IsBought || sending);
 
     public bool Process(IXRSelectInteractor interactor, IXRSelectInteractable target)
     {
-        return !(interactor is XRSocketInteractor);
+        return !sending && !(interactor is XRSocketInteractor);
     }
 
     public bool Process(IXRHoverInteractor interactor, IXRHoverInteractable target)
     {
-        return !(interactor is XRSocketInteractor);
+        return !sending && !(interactor is XRSocketInteractor);
     }
 
     void OnGrabbed(SelectEnterEventArgs args)
@@ -105,6 +111,7 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
         }
 
         IsBought = true;
+        bool toDesk = sendToDesk && GetComponent<Food>() == null;
         ShopPopup.Show(transform.position, itemName + "\n-$" + price, ShopPopup.Green);
         if (Sfx.Lib != null)
             Sfx.Play(Sfx.Lib.purchase, transform.position, 0.9f);
@@ -112,6 +119,40 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
         if (restockSeconds >= 0f)
             Restock();
         onBought.Invoke();
+        if (toDesk)
+            StartCoroutine(SendToDesk());
+    }
+
+    // True while a bought item is on its way out of the hand to the desk (see the filters).
+    bool sending;
+
+    // Out of the hand and onto the player's desk.
+    IEnumerator SendToDesk()
+    {
+        sending = true;
+        Vector3 boughtAt = transform.position;
+        // (Letting go during the grab itself confuses the interaction manager, so wait a frame.)
+        yield return null;
+        if (interactable.isSelected)
+            interactable.interactionManager.CancelInteractableSelection((IXRSelectInteractable)interactable);
+        yield return null;
+        sending = false;
+        // Something still holds it after all: leave it there.
+        if (interactable.isSelected)
+            yield break;
+        // Back to how it stood on the shelf, then onto the desk like the things from a saved game.
+        transform.rotation = shelfRotation;
+        if (body != null)
+        {
+            body.isKinematic = shelfKinematic;
+            body.useGravity = shelfGravity;
+        }
+        // (No desk with room: it just drops here, in front of the shop.)
+        if (!SaveGame.PutOnStorageDesk(gameObject))
+            yield break;
+        ShopPopup.Show(boughtAt + Vector3.down * 0.15f, "<size=70%>Sent to your desk</size>", ShopPopup.Green);
+        if (Sfx.Lib != null)
+            Sfx.Play(Sfx.Lib.click, transform.position, 0.6f);
     }
 
     // Not bought: let go of it and put it back where it was on the shelf.

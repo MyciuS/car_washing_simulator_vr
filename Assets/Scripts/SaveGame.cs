@@ -128,18 +128,7 @@ public static class SaveGame
             GarageManager.Instance.Unlock(true);
 
         // The things the player had, put back on the desk (see PutOnDesk).
-        var desks = new List<Collider>();
-        DayCycle days = DayCycle.Instance;
-        if (days != null)
-        {
-            if (data.garageOwned)
-            {
-                desks.Add(days.garageStorageDesk);
-                desks.Add(days.garageStorageShelf);
-            }
-            desks.Add(days.storageDesk);
-        }
-        desks.RemoveAll(d => d == null);
+        List<Collider> desks = StorageDesks(data.garageOwned);
         Physics.SyncTransforms();
 
         // Biggest first, so the small things fill the gaps.
@@ -159,13 +148,49 @@ public static class SaveGame
         Physics.SyncTransforms();
         copies.Sort((a, b) => Footprint(b).CompareTo(Footprint(a)));
         foreach (GameObject copy in copies)
-            if (!PutOnDesk(copy, desks) && !PileOnDesk(copy, desks))
-                PutOnDesk(copy, desks, true);
+            PlaceOnDesks(copy, desks);
         // Today's customers (how dirty their cars are, what they want) depend on the day.
         foreach (NpcCustomer customer in UnityEngine.Object.FindObjectsByType<NpcCustomer>())
             customer.NewDay();
         DayCycle.Instance?.DayStarted();
         return true;
+    }
+
+    // Where the player's things are kept: the garage workbench and the shelf under it once the garage is
+    // owned, then the start table.
+    static List<Collider> StorageDesks(bool garageOwned)
+    {
+        var desks = new List<Collider>();
+        DayCycle days = DayCycle.Instance;
+        if (days != null)
+        {
+            if (garageOwned)
+            {
+                desks.Add(days.garageStorageDesk);
+                desks.Add(days.garageStorageShelf);
+            }
+            desks.Add(days.storageDesk);
+        }
+        desks.RemoveAll(d => d == null);
+        return desks;
+    }
+
+    // A free spot on the desks, or else on top of the pile, or (everything full) the first spot.
+    // False if it fits on none of them (every desk hidden, or the item wider than every desk's top).
+    static bool PlaceOnDesks(GameObject item, List<Collider> desks)
+    {
+        return PutOnDesk(item, desks) || PileOnDesk(item, desks) || PutOnDesk(item, desks, true);
+    }
+
+    // Puts something the player just bought on their desk (see ShopItem). False if no desk can take it
+    // (then the item wasn't moved).
+    public static bool PutOnStorageDesk(GameObject item)
+    {
+        List<Collider> desks = StorageDesks(GarageManager.Instance != null && GarageManager.Instance.Owned);
+        if (desks.Count == 0)
+            return false;
+        Physics.SyncTransforms();
+        return PlaceOnDesks(item, desks);
     }
 
     // Far away from everything, where a loaded item waits until it gets its place.
