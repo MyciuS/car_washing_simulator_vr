@@ -176,21 +176,21 @@ public static class SaveGame
     }
 
     // A free spot on the desks, or else on top of the pile, or (everything full) the first spot.
-    static void PlaceOnDesks(GameObject item, List<Collider> desks)
+    // False if it fits on none of them (every desk hidden, or the item wider than every desk's top).
+    static bool PlaceOnDesks(GameObject item, List<Collider> desks)
     {
-        if (!PutOnDesk(item, desks) && !PileOnDesk(item, desks))
-            PutOnDesk(item, desks, true);
+        return PutOnDesk(item, desks) || PileOnDesk(item, desks) || PutOnDesk(item, desks, true);
     }
 
-    // Puts something the player just bought on their desk (see ShopItem). False if there is no desk.
+    // Puts something the player just bought on their desk (see ShopItem). False if no desk can take it
+    // (then the item wasn't moved).
     public static bool PutOnStorageDesk(GameObject item)
     {
         List<Collider> desks = StorageDesks(GarageManager.Instance != null && GarageManager.Instance.Owned);
         if (desks.Count == 0)
             return false;
         Physics.SyncTransforms();
-        PlaceOnDesks(item, desks);
-        return true;
+        return PlaceOnDesks(item, desks);
     }
 
     // Far away from everything, where a loaded item waits until it gets its place.

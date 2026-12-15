@@ -222,43 +222,50 @@ public class DirtySurface : MonoBehaviour
         bool hitBackfaces = Physics.queriesHitBackfaces;
         Physics.queriesHitBackfaces = true;
 
-        for (int t = 0; t < triangles.Length; t += 3)
+        try
         {
-            // The triangle in texture pixels, and in the world.
-            Vector2 a = Vector2.Scale(uvs[triangles[t]], size);
-            Vector2 b = Vector2.Scale(uvs[triangles[t + 1]], size);
-            Vector2 c = Vector2.Scale(uvs[triangles[t + 2]], size);
-            Vector3 pa = transform.TransformPoint(vertices[triangles[t]]);
-            Vector3 pb = transform.TransformPoint(vertices[triangles[t + 1]]);
-            Vector3 pc = transform.TransformPoint(vertices[triangles[t + 2]]);
-            float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
-            if (Mathf.Abs(area) < 1e-9f)
-                continue;
-            bool canReach = CanReach(pa, pb, pc, carColliders, toolSpots);
-
-            int minX = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x))));
-            int maxX = Mathf.Min(width - 1, Mathf.CeilToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x))));
-            int minY = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.y, Mathf.Min(b.y, c.y))));
-            int maxY = Mathf.Min(height - 1, Mathf.CeilToInt(Mathf.Max(a.y, Mathf.Max(b.y, c.y))));
-            for (int y = minY; y <= maxY; y++)
+            for (int t = 0; t < triangles.Length; t += 3)
             {
-                for (int x = minX; x <= maxX; x++)
+                // The triangle in texture pixels, and in the world.
+                Vector2 a = Vector2.Scale(uvs[triangles[t]], size);
+                Vector2 b = Vector2.Scale(uvs[triangles[t + 1]], size);
+                Vector2 c = Vector2.Scale(uvs[triangles[t + 2]], size);
+                Vector3 pa = transform.TransformPoint(vertices[triangles[t]]);
+                Vector3 pb = transform.TransformPoint(vertices[triangles[t + 1]]);
+                Vector3 pc = transform.TransformPoint(vertices[triangles[t + 2]]);
+                float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+                if (Mathf.Abs(area) < 1e-9f)
+                    continue;
+                bool canReach = CanReach(pa, pb, pc, carColliders, toolSpots);
+
+                int minX = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x))));
+                int maxX = Mathf.Min(width - 1, Mathf.CeilToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x))));
+                int minY = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.y, Mathf.Min(b.y, c.y))));
+                int maxY = Mathf.Min(height - 1, Mathf.CeilToInt(Mathf.Max(a.y, Mathf.Max(b.y, c.y))));
+                for (int y = minY; y <= maxY; y++)
                 {
-                    // How much of each corner this pixel is made of (all three >= 0 means inside).
-                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
-                    float wb = ((p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y)) / area;
-                    float wc = ((b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y)) / area;
-                    float wa = 1f - wb - wc;
-                    if (wa < 0f || wb < 0f || wc < 0f)
-                        continue;
-                    int i = y * width + x;
-                    pixelPosition[i] = pa * wa + pb * wb + pc * wc;
-                    onSurface[i] = true;
-                    reachable[i] = canReach;
+                    for (int x = minX; x <= maxX; x++)
+                    {
+                        // How much of each corner this pixel is made of (all three >= 0 means inside).
+                        Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                        float wb = ((p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y)) / area;
+                        float wc = ((b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y)) / area;
+                        float wa = 1f - wb - wc;
+                        if (wa < 0f || wb < 0f || wc < 0f)
+                            continue;
+                        int i = y * width + x;
+                        pixelPosition[i] = pa * wa + pb * wb + pc * wc;
+                        onSurface[i] = true;
+                        reachable[i] = canReach;
+                    }
                 }
             }
         }
-        Physics.queriesHitBackfaces = hitBackfaces;
+        finally
+        {
+            // (Back off even if something above throws: every other raycast in the game depends on it.)
+            Physics.queriesHitBackfaces = hitBackfaces;
+        }
 
         // Grow each piece 2 pixels into the empty space around it, so no lines show along its edges.
         for (int pass = 0; pass < 2; pass++)
@@ -368,7 +375,8 @@ public class DirtySurface : MonoBehaviour
     {
         Bounds car = GetComponent<Renderer>().bounds;
         foreach (Collider c in carColliders)
-            car.Encapsulate(c.bounds);
+            if (c.enabled && !c.isTrigger)
+                car.Encapsulate(c.bounds);
         var spots = new List<Vector3>();
         float acrossX = car.extents.x + 0.8f, acrossZ = car.extents.z + 0.8f;
         foreach (float above in new[] { 0.25f, 0.9f, 1.7f })
@@ -400,16 +408,33 @@ public class DirtySurface : MonoBehaviour
         Vector3 start = (a + b + c) / 3f + normal * 0.01f;
         if (HitsCar(start, normal, 3f, carColliders))
             return false;
+        // The spots it faces most first: those are the likeliest to be in sight, so most triangles stop early.
+        int candidates = 0;
         foreach (Vector3 spot in toolSpots)
         {
-            Vector3 toSpot = spot - start;
+            Vector3 toSpot = (spot - start).normalized;
+            float facing = Vector3.Dot(toSpot, normal);
+            if (facing <= 0.15f)
+                continue;
+            if (candidates == spotOrder.Length)
+                break;
+            spotOrder[candidates] = spot;
+            spotFacing[candidates] = -facing;
+            candidates++;
+        }
+        System.Array.Sort(spotFacing, spotOrder, 0, candidates);
+        for (int k = 0; k < candidates; k++)
+        {
+            Vector3 toSpot = spotOrder[k] - start;
             float distance = toSpot.magnitude;
-            toSpot /= distance;
-            if (Vector3.Dot(toSpot, normal) > 0.15f && !HitsCar(start, toSpot, distance, carColliders))
+            if (!HitsCar(start, toSpot / distance, distance, carColliders))
                 return true;
         }
         return false;
     }
+
+    static readonly Vector3[] spotOrder = new Vector3[64];
+    static readonly float[] spotFacing = new float[64];
 
     static bool HitsCar(Vector3 start, Vector3 direction, float distance, Collider[] carColliders)
     {

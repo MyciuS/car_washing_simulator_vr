@@ -76,16 +76,17 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
     }
 
     // The filters: while the item is still for sale, only hands may hover or grab it, not sockets.
-    public bool canProcess => isActiveAndEnabled && !IsBought;
+    // While a bought one is on its way to the desk, nothing may (not the other hand, not the gun's socket).
+    public bool canProcess => isActiveAndEnabled && (!IsBought || sending);
 
     public bool Process(IXRSelectInteractor interactor, IXRSelectInteractable target)
     {
-        return !(interactor is XRSocketInteractor);
+        return !sending && !(interactor is XRSocketInteractor);
     }
 
     public bool Process(IXRHoverInteractor interactor, IXRHoverInteractable target)
     {
-        return !(interactor is XRSocketInteractor);
+        return !sending && !(interactor is XRSocketInteractor);
     }
 
     void OnGrabbed(SelectEnterEventArgs args)
@@ -111,7 +112,7 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
 
         IsBought = true;
         bool toDesk = sendToDesk && GetComponent<Food>() == null;
-        ShopPopup.Show(transform.position, itemName + "\n-$" + price + (toDesk ? "\n<size=70%>Sent to your desk</size>" : ""), ShopPopup.Green);
+        ShopPopup.Show(transform.position, itemName + "\n-$" + price, ShopPopup.Green);
         if (Sfx.Lib != null)
             Sfx.Play(Sfx.Lib.purchase, transform.position, 0.9f);
         Progression.Bought(itemName);
@@ -119,17 +120,26 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
             Restock();
         onBought.Invoke();
         if (toDesk)
-            StartCoroutine(SendToDesk(args.interactorObject));
+            StartCoroutine(SendToDesk());
     }
 
+    // True while a bought item is on its way out of the hand to the desk (see the filters).
+    bool sending;
+
     // Out of the hand and onto the player's desk.
-    IEnumerator SendToDesk(IXRSelectInteractor interactor)
+    IEnumerator SendToDesk()
     {
+        sending = true;
+        Vector3 boughtAt = transform.position;
         // (Letting go during the grab itself confuses the interaction manager, so wait a frame.)
         yield return null;
         if (interactable.isSelected)
-            interactable.interactionManager.SelectExit(interactor, (IXRSelectInteractable)interactable);
+            interactable.interactionManager.CancelInteractableSelection((IXRSelectInteractable)interactable);
         yield return null;
+        sending = false;
+        // Something still holds it after all: leave it there.
+        if (interactable.isSelected)
+            yield break;
         // Back to how it stood on the shelf, then onto the desk like the things from a saved game.
         transform.rotation = shelfRotation;
         if (body != null)
@@ -137,8 +147,10 @@ public class ShopItem : MonoBehaviour, IXRSelectFilter, IXRHoverFilter
             body.isKinematic = shelfKinematic;
             body.useGravity = shelfGravity;
         }
+        // (No desk with room: it just drops here, in front of the shop.)
         if (!SaveGame.PutOnStorageDesk(gameObject))
             yield break;
+        ShopPopup.Show(boughtAt + Vector3.down * 0.15f, "<size=70%>Sent to your desk</size>", ShopPopup.Green);
         if (Sfx.Lib != null)
             Sfx.Play(Sfx.Lib.click, transform.position, 0.6f);
     }

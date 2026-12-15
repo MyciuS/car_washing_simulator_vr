@@ -230,7 +230,8 @@ public class NpcWalker : MonoBehaviour
                 if (length < 0.36f || length > 9f || cost >= best || CastObstacle(offset, length, out _))
                     continue;
                 Vector3 onwards = target - point;
-                if (CastObstacleFrom(point, onwards, onwards.magnitude, out _))
+                // (Only the next few meters: further on, it would hit the player, other walkers or the target itself.)
+                if (CastObstacleFrom(point, onwards, Mathf.Min(onwards.magnitude, 6f), out _))
                     cost += 10f;
                 if (cost >= best)
                     continue;
