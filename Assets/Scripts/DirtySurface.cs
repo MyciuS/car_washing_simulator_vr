@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // A painted surface covered in dirt that can be cleaned: one side of the test car,
@@ -216,6 +217,10 @@ public class DirtySurface : MonoBehaviour
         Vector2 size = new Vector2(width, height);
         Collider[] carColliders = CarRoot().GetComponentsInChildren<Collider>();
         Physics.SyncTransforms();
+        List<Vector3> toolSpots = ToolSpots(carColliders);
+        // Rays from inside the car have to hit its panels from behind (see CanReach).
+        bool hitBackfaces = Physics.queriesHitBackfaces;
+        Physics.queriesHitBackfaces = true;
 
         for (int t = 0; t < triangles.Length; t += 3)
         {
@@ -229,7 +234,7 @@ public class DirtySurface : MonoBehaviour
             float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
             if (Mathf.Abs(area) < 1e-9f)
                 continue;
-            bool canReach = CanReach(pa, pb, pc, carColliders);
+            bool canReach = CanReach(pa, pb, pc, carColliders, toolSpots);
 
             int minX = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x))));
             int maxX = Mathf.Min(width - 1, Mathf.CeilToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x))));
@@ -253,6 +258,7 @@ public class DirtySurface : MonoBehaviour
                 }
             }
         }
+        Physics.queriesHitBackfaces = hitBackfaces;
 
         // Grow each piece 2 pixels into the empty space around it, so no lines show along its edges.
         for (int pass = 0; pass < 2; pass++)
@@ -354,24 +360,67 @@ public class DirtySurface : MonoBehaviour
         box.center = new Vector3(bounds.center.x, bounds.min.y + (bottom + height / 2f) / scale.y, bounds.center.z);
     }
 
-    static readonly RaycastHit[] reachHits = new RaycastHit[8];
+    static readonly RaycastHit[] reachHits = new RaycastHit[32];
+
+    // Spots around the car where a player can stand or hold a tool: a ring just outside the car at
+    // knee, waist and head height, and a few above the roof.
+    List<Vector3> ToolSpots(Collider[] carColliders)
+    {
+        Bounds car = GetComponent<Renderer>().bounds;
+        foreach (Collider c in carColliders)
+            car.Encapsulate(c.bounds);
+        var spots = new List<Vector3>();
+        float acrossX = car.extents.x + 0.8f, acrossZ = car.extents.z + 0.8f;
+        foreach (float above in new[] { 0.25f, 0.9f, 1.7f })
+        {
+            for (int k = 0; k < 16; k++)
+            {
+                float angle = k * Mathf.PI / 8f;
+                spots.Add(new Vector3(car.center.x + Mathf.Cos(angle) * acrossX, car.min.y + above, car.center.z + Mathf.Sin(angle) * acrossZ));
+            }
+        }
+        Vector3 overRoof = new Vector3(car.center.x, car.max.y + 1f, car.center.z);
+        spots.Add(overRoof);
+        spots.Add(overRoof + Vector3.right * car.extents.x + Vector3.forward * car.extents.z);
+        spots.Add(overRoof - Vector3.right * car.extents.x - Vector3.forward * car.extents.z);
+        return spots;
+    }
 
     // Can the player reach this triangle of the car with a tool? Not if it faces down (under the car),
-    // and not if looking straight out of it you run into the car itself (it is on the inside of the car).
-    static bool CanReach(Vector3 a, Vector3 b, Vector3 c, Collider[] carColliders)
+    // not if looking straight out of it you run into the car itself (it is on the inside of the car),
+    // and only if it is in sight of a spot around the car. (Looking straight out isn't enough on its own:
+    // that ray can slip out through a gap, under the car or through the grille, from a place no tool gets to.)
+    // Ray hits on back faces must be on (see FindPixelPositions), or a ray from inside the car would go
+    // straight through its panels and windows.
+    static bool CanReach(Vector3 a, Vector3 b, Vector3 c, Collider[] carColliders, List<Vector3> toolSpots)
     {
         Vector3 normal = Vector3.Cross(b - a, c - a).normalized;
         if (normal.y < -0.6f)
             return false;
-        Vector3 center = (a + b + c) / 3f;
-        int count = Physics.RaycastNonAlloc(center + normal * 0.01f, normal, reachHits, 3f,
+        Vector3 start = (a + b + c) / 3f + normal * 0.01f;
+        if (HitsCar(start, normal, 3f, carColliders))
+            return false;
+        foreach (Vector3 spot in toolSpots)
+        {
+            Vector3 toSpot = spot - start;
+            float distance = toSpot.magnitude;
+            toSpot /= distance;
+            if (Vector3.Dot(toSpot, normal) > 0.15f && !HitsCar(start, toSpot, distance, carColliders))
+                return true;
+        }
+        return false;
+    }
+
+    static bool HitsCar(Vector3 start, Vector3 direction, float distance, Collider[] carColliders)
+    {
+        int count = Physics.RaycastNonAlloc(start, direction, reachHits, distance,
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         for (int h = 0; h < count; h++)
         {
             if (System.Array.IndexOf(carColliders, reachHits[h].collider) >= 0)
-                return false;
+                return true;
         }
-        return true;
+        return false;
     }
 
     // For every pixel, finds the neighbouring pixel that is lowest on the car: that is where soap runs to.

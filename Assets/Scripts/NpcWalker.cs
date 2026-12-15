@@ -32,6 +32,9 @@ public class NpcWalker : MonoBehaviour
     Vector3 destination;
     Vector3? faceTowards;
     Vector3? obstacleDetour;
+    // The corners walked to since the way was last clear: not back to them (between two obstacles, each
+    // one's nearest corner can lead back to the other one, and the NPC would walk to and fro for ever).
+    readonly List<Vector3> previousDetours = new List<Vector3>();
     // How long someone has been in the way, and until when we are walking around them.
     float blockedTime;
     float goAroundUntil;
@@ -76,6 +79,7 @@ public class NpcWalker : MonoBehaviour
         blockedTime = 0f;
         goAroundUntil = 0f;
         obstacleDetour = null;
+        previousDetours.Clear();
         if (route != null && route.Count > 0)
             nextPoint = route.NextPointFrom(transform.position, transform.forward, out routeDirection);
     }
@@ -91,6 +95,7 @@ public class NpcWalker : MonoBehaviour
         blockedTime = 0f;
         goAroundUntil = 0f;
         obstacleDetour = null;
+        previousDetours.Clear();
     }
 
     // Stop walking and stand where it is.
@@ -192,37 +197,71 @@ public class NpcWalker : MonoBehaviour
             toDetour.y = 0f;
             if (toDetour.sqrMagnitude > 0.04f && !CastObstacle(toDetour, ObstacleLookAhead, out _))
                 return toDetour;
+            previousDetours.Add(obstacleDetour.Value);
             obstacleDetour = null;
         }
 
-        if (!CastObstacle(toTarget, ObstacleLookAhead, out RaycastHit hit)) return toTarget;
+        if (!CastObstacle(toTarget, ObstacleLookAhead, out RaycastHit hit))
+        {
+            previousDetours.Clear();
+            return toTarget;
+        }
 
         // Use the nearest reachable corner, leaving enough room for the character's shoulders.
+        // A corner the target can be seen from is much better: from the others, the same obstacle
+        // (or the next one along a fence) is still in the way.
         Bounds bounds = hit.collider.bounds;
         bounds.Expand(2f * (ObstacleRadius + 0.23f));
         Vector3 target = position + toTarget;
         float best = float.PositiveInfinity;
         Vector3 routeAround = Vector3.zero;
-        for (int corner = 0; corner < 4; corner++)
+        // (If the only way round is back to a corner we came from, take it after all.)
+        for (int attempt = 0; attempt < 2 && float.IsPositiveInfinity(best); attempt++)
         {
-            var point = new Vector3((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
-                position.y, (corner & 2) == 0 ? bounds.min.z : bounds.max.z);
-            Vector3 offset = point - position;
-            float length = offset.magnitude;
-            float cost = length + Vector3.Distance(point, target);
-            if (length < 0.36f || length > 9f || cost >= best || CastObstacle(offset, length, out _))
-                continue;
+            for (int corner = 0; corner < 4; corner++)
+            {
+                var point = new Vector3((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
+                    position.y, (corner & 2) == 0 ? bounds.min.z : bounds.max.z);
+                if (attempt == 0 && WalkedTo(point))
+                    continue;
+                Vector3 offset = point - position;
+                float length = offset.magnitude;
+                float cost = length + Vector3.Distance(point, target);
+                if (length < 0.36f || length > 9f || cost >= best || CastObstacle(offset, length, out _))
+                    continue;
+                Vector3 onwards = target - point;
+                if (CastObstacleFrom(point, onwards, onwards.magnitude, out _))
+                    cost += 10f;
+                if (cost >= best)
+                    continue;
 
-            best = cost;
-            routeAround = offset;
-            obstacleDetour = point;
+                best = cost;
+                routeAround = offset;
+                obstacleDetour = point;
+            }
         }
+        if (previousDetours.Count > 8)
+            previousDetours.RemoveAt(0);
         return routeAround;
+    }
+
+    bool WalkedTo(Vector3 point)
+    {
+        foreach (Vector3 corner in previousDetours)
+        {
+            if ((point - corner).sqrMagnitude < 0.36f)
+                return true;
+        }
+        return false;
     }
 
     bool CastObstacle(Vector3 direction, float maximumDistance, out RaycastHit hit)
     {
-        Vector3 feet = transform.position;
+        return CastObstacleFrom(transform.position, direction, maximumDistance, out hit);
+    }
+
+    bool CastObstacleFrom(Vector3 feet, Vector3 direction, float maximumDistance, out RaycastHit hit)
+    {
         return Physics.CapsuleCast(feet + Vector3.up * 0.52f, feet + Vector3.up * 1.35f,
             ObstacleRadius, direction.normalized, out hit, Mathf.Min(maximumDistance, direction.magnitude),
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
