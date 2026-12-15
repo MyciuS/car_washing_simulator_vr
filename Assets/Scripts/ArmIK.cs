@@ -82,6 +82,9 @@ public class ArmIK : MonoBehaviour
     float elbowTurn;
     float handRoll;
     float rollNow;
+    float wristRoll;
+    // Just turned on: take this frame's pose as it is, without easing into it from an old one.
+    bool fresh = true;
 
     void Awake()
     {
@@ -123,22 +126,25 @@ public class ArmIK : MonoBehaviour
         }
     }
 
-    void Start()
+    void OnEnable()
     {
-        if (head == null && Camera.main != null)
-            head = Camera.main.transform;
-        if (head != null)
-            bodyForward = HeadDirection();
+        fresh = true;
     }
 
-    // Runs after the controllers have moved this frame.
+    // Runs after the controllers have moved this frame. (Unscaled time: the arms keep moving in the paused menu.)
     void LateUpdate()
     {
         if (head == null)
-            return;
+        {
+            if (Camera.main == null)
+                return;
+            head = Camera.main.transform;
+        }
+        if (fresh)
+            bodyForward = HeadDirection();
 
         // The body slowly turns to where the head is looking.
-        bodyForward = Vector3.Slerp(bodyForward, HeadDirection(), bodyTurnSpeed * Time.deltaTime).normalized;
+        bodyForward = Vector3.Slerp(bodyForward, HeadDirection(), bodyTurnSpeed * Time.unscaledDeltaTime).normalized;
         Vector3 bodyRight = Vector3.Cross(Vector3.up, bodyForward);
         Vector3 outward = isLeft ? -bodyRight : bodyRight;
 
@@ -191,8 +197,8 @@ public class ArmIK : MonoBehaviour
             float sure = Mathf.Clamp01((180f - Mathf.Abs(angle)) / 90f) * handSide.magnitude;
             wantedTurn = Mathf.Clamp(angle * elbowFollowsHand * sure, -maxElbowTurn, maxElbowTurn);
         }
-        elbowTurn = elbowSmoothing > 0f
-            ? Mathf.Lerp(elbowTurn, wantedTurn, 1f - Mathf.Exp(-Time.deltaTime / elbowSmoothing))
+        elbowTurn = elbowSmoothing > 0f && !fresh
+            ? Mathf.Lerp(elbowTurn, wantedTurn, 1f - Mathf.Exp(-Time.unscaledDeltaTime / elbowSmoothing))
             : wantedTurn;
         bendDirection = Quaternion.AngleAxis(elbowTurn, direction) * bendDirection;
 
@@ -207,6 +213,7 @@ public class ArmIK : MonoBehaviour
         // How far the hand is rolled from that pose.
         Vector3 carriedBack = Quaternion.FromToRotation(straight, toElbow) * handBack;
         float roll = Vector3.SignedAngle(hinge, carriedBack, toElbow);
+        float wholeRoll = roll;
         // Rolled further than a forearm turns, the forearm turns back towards the middle (the rest is the
         // wrist's), so that at 180 degrees (where the roll jumps from one side to the other) it is back in the
         // middle and nothing jumps, however many times the controller is spun.
@@ -215,20 +222,27 @@ public class ArmIK : MonoBehaviour
             roll = Mathf.Sign(roll) * limit * (180f - Mathf.Abs(roll)) / (180f - limit);
         // With the wrist bent right back, which way the hand is rolled can't be told: keep what it was.
         float wristBend = Vector3.Angle(straight, toElbow);
-        handRoll = Mathf.Lerp(handRoll, roll, Mathf.Clamp01((170f - wristBend) / 40f));
-        rollNow = Mathf.MoveTowards(rollNow, handRoll, rollSpeed * Time.deltaTime);
+        float trust = fresh ? 1f : Mathf.Clamp01((170f - wristBend) / 40f);
+        handRoll = Mathf.Lerp(handRoll, roll, trust);
+        rollNow = fresh ? handRoll : Mathf.MoveTowards(rollNow, handRoll, rollSpeed * Time.unscaledDeltaTime);
+        // The wrist itself (and the watch on it) turns all the way with the hand, also past the forearm's limit.
+        // (As an angle, so passing 180 degrees is no jump: -180 and 180 are the same turn.)
+        wristRoll = fresh ? wholeRoll : Mathf.DeltaAngle(0f, Mathf.MoveTowardsAngle(wristRoll, Mathf.LerpAngle(wristRoll, wholeRoll, trust), rollSpeed * Time.unscaledDeltaTime));
+        fresh = false;
 
         // The forearm points at the elbow and takes part of the roll; the upper arm points at the shoulder.
         float forearmTwist = rollNow * forearmRoll;
         Vector3 forearmBackNow = Quaternion.AngleAxis(forearmTwist, toElbow) * hinge;
         forearm.rotation = Quaternion.LookRotation(forearmBackNow, toElbow) * forearmFrame;
-        upperArm.rotation = Quaternion.LookRotation(hinge, elbowToShoulder) * upperArmFrame;
+        // (Close to the shoulder the elbow's circle is tilted a little, see direction: keep the bone on the shoulder.)
+        upperArm.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(hinge, elbowToShoulder), elbowToShoulder) * upperArmFrame;
 
         // The watch (and anything else on the forearm) sits by the wrist, which turns all the way with the hand.
-        Quaternion wristTwist = Quaternion.AngleAxis(rollNow - forearmTwist, forearmAxis);
+        Quaternion wristTwist = Quaternion.AngleAxis(wristRoll - forearmTwist, forearmAxis);
         foreach (Attached thing in attached)
         {
-            if (thing.transform == null)
+            // (Gone, or moved somewhere else: not on this forearm any more.)
+            if (thing.transform == null || thing.transform.parent != forearm)
                 continue;
             thing.transform.localPosition = wristTwist * thing.position;
             thing.transform.localRotation = wristTwist * thing.rotation;
