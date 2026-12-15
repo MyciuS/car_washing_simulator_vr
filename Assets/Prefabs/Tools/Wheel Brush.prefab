@@ -313,6 +313,7 @@ MonoBehaviour:
   dirtyMaterial: 1
   dirtyColor: {r: 0.45, g: 0.36, b: 0.25, a: 1}
   foam: {fileID: 0}
+  sound: 1
 --- !u!1001 &1493652758424669598
 PrefabInstance:
   m_ObjectHideFlags: 0

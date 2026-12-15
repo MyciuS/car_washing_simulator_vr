@@ -232,6 +232,7 @@ MonoBehaviour:
   bites: 3
   mouthDistance: 0.17
   biteInterval: 0.8
+  drink: 1
 --- !u!114 &7473161952332241866
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -248,6 +249,9 @@ MonoBehaviour:
   price: 3
   priceTag: {fileID: 0}
   restockSeconds: 2
+  onBought:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1001 &7391102228756750588
 PrefabInstance:
   m_ObjectHideFlags: 0

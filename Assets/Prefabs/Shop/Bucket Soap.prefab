@@ -201,6 +201,7 @@ GameObject:
   - component: {fileID: 3232724328932556123}
   - component: {fileID: 7535199197124317950}
   - component: {fileID: 7781594078257454548}
+  - component: {fileID: 1814536043057302944}
   m_Layer: 0
   m_Name: Bucket Soap
   m_TagString: Untagged
@@ -419,6 +420,25 @@ MonoBehaviour:
   price: 8
   priceTag: {fileID: 0}
   restockSeconds: 2
+  onBought:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &1814536043057302944
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3638353866522919412}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e833976f44345b46b1e5fada0b05303, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoapRefill
+  product: Bucket Soap
+  refills: 3
+  reach: 0.35
+  levelText: {fileID: 5183057915507457586}
 --- !u!1001 &7547330262568173622
 PrefabInstance:
   m_ObjectHideFlags: 0

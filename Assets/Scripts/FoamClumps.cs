@@ -50,6 +50,11 @@ public class FoamClumps : MonoBehaviour
         foam = Instantiate(foamPrefab, transform);
         var main = foam.main;
         main.maxParticles = maxMounds;
+        // Mounds are kept relative to the car, so they stay on it when the car drives away.
+        main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        // The mounds' rotations are relative to the car too (with World they'd be turned by the car's
+        // own heading, and on a car that isn't facing north they stand on edge instead of lying flat).
+        foam.GetComponent<ParticleSystemRenderer>().alignment = ParticleSystemRenderSpace.Local;
         particles = new ParticleSystem.Particle[maxMounds];
         FitSpacingToSurface();
     }
@@ -88,14 +93,16 @@ public class FoamClumps : MonoBehaviour
         soapChanged = true;
         if (mounds.Count >= maxMounds)
             return;
-        Vector3Int cell = Vector3Int.FloorToInt(point / spacing);
+        Vector3 local = foam.transform.InverseTransformPoint(point);
+        Vector3Int cell = Vector3Int.FloorToInt(local / spacing);
         if (!usedCells.Add(cell))
             return; // this little cube already has a mound
 
         Mound mound = new Mound();
-        mound.position = point;
+        mound.position = local;
         // The mound mesh points along +Z: turn it to point out of the car, with a random spin.
-        mound.rotation = (Quaternion.LookRotation(normal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f))).eulerAngles;
+        Vector3 localNormal = foam.transform.InverseTransformDirection(normal);
+        mound.rotation = (Quaternion.LookRotation(localNormal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f))).eulerAngles;
         mound.uv = uv;
         mound.cell = cell;
         mound.width = Random.Range(minSize, maxSize);
@@ -106,6 +113,16 @@ public class FoamClumps : MonoBehaviour
     // Called by DirtySurface when soap was rinsed or changed color.
     public void SoapChanged()
     {
+        soapChanged = true;
+    }
+
+    // Removes all foam (the car starts a new day dirty and dry).
+    public void ClearAll()
+    {
+        mounds.Clear();
+        usedCells.Clear();
+        if (foam != null)
+            foam.Clear();
         soapChanged = true;
     }
 

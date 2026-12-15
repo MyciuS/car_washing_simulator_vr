@@ -40,6 +40,10 @@ public class RubCleaner : MonoBehaviour
     // Optional foam on the tool, shown while it holds soap.
     public Transform foam;
 
+    public enum RubSound { Sponge, Brush, Towel }
+    // Which scrubbing sound it makes while it is rubbed over a car.
+    public RubSound sound = RubSound.Sponge;
+
     // How much soap the tool holds (0 = none, 1 = just dipped in the bucket), and how dirty it is.
     float soapLoad;
     float dirtiness;
@@ -57,6 +61,8 @@ public class RubCleaner : MonoBehaviour
     Vector3 foamSize;
     Vector3 lastPosition;
     Collider[] touching = new Collider[8];
+    AudioSource scrub;
+    float rubbedThisFrame;
 
     void Awake()
     {
@@ -70,6 +76,11 @@ public class RubCleaner : MonoBehaviour
             foamSize = foam.localScale;
         lastPosition = RubCenter();
         UpdateLooks();
+        if (Sfx.Lib != null)
+        {
+            AudioClip clip = sound == RubSound.Brush ? Sfx.Lib.brushScrub : sound == RubSound.Towel ? Sfx.Lib.towelWipe : Sfx.Lib.spongeScrub;
+            scrub = Sfx.Loop(gameObject, clip, 0f);
+        }
     }
 
     // Runs after the hands have moved this frame.
@@ -79,9 +90,13 @@ public class RubCleaner : MonoBehaviour
         Vector3 movement = center - lastPosition;
         lastPosition = center;
 
+        rubbedThisFrame = 0f;
         // Only while held. Big jumps (just picked up, teleported) are not rubbing.
         if (!grab.isSelected || movement.magnitude > 0.2f)
+        {
+            UpdateSound();
             return;
+        }
 
         Vector3 halfSize = Vector3.Scale(rubArea.size * 0.5f, rubArea.transform.lossyScale);
         int count = Physics.OverlapBoxNonAlloc(center, halfSize, touching, rubArea.transform.rotation,
@@ -92,6 +107,21 @@ public class RubCleaner : MonoBehaviour
             if (surface != null)
                 Rub(surface, touching[i], movement);
         }
+        UpdateSound();
+    }
+
+    // The scrubbing sound gets louder the faster the tool is rubbed over the car, and fades out when it stops.
+    void UpdateSound()
+    {
+        if (scrub == null)
+            return;
+        float speed = Time.deltaTime > 0f ? rubbedThisFrame / Time.deltaTime : 0f;
+        float wanted = Mathf.Clamp01(speed / 0.6f) * 0.9f;
+        scrub.volume = Mathf.MoveTowards(scrub.volume, wanted, Time.deltaTime * 4f);
+        if (scrub.volume > 0.01f && !scrub.isPlaying)
+            scrub.Play();
+        else if (scrub.volume <= 0.01f && scrub.isPlaying)
+            scrub.Stop();
     }
 
     // Cleans the spot where the tool touches this part of the car.
@@ -120,6 +150,7 @@ public class RubCleaner : MonoBehaviour
         float strength = rubbed / metersPerUse * (1f - dirtiness * dirtyPenalty);
         surface.Spray(hit.textureCoord, hit.point, hit.normal, tool, strength);
         MetersRubbed += rubbed;
+        rubbedThisFrame += rubbed;
 
         if (soapy)
             soapLoad = Mathf.Max(0f, soapLoad - rubbed * soapPerMeter);
@@ -127,24 +158,32 @@ public class RubCleaner : MonoBehaviour
         UpdateLooks();
     }
 
-    // Dipped in the bucket's water: full of soap again (if the tool uses soap) and the dirt rinsed out.
+    // In the bucket's water the dirt is rinsed out of the tool.
     void OnTriggerStay(Collider other)
     {
         SoapBucket bucket = other.GetComponentInParent<SoapBucket>();
         if (bucket == null || other != bucket.waterZone)
             return;
-        if (withSoap != null)
-            soapLoad = 1f;
         dirtiness = 0f;
         UpdateLooks();
     }
 
-    // A splash when the tool goes into the water.
+    // Dipped in: a splash, and the tool takes soap from the bucket (each dip uses some of it).
     void OnTriggerEnter(Collider other)
     {
         SoapBucket bucket = other.GetComponentInParent<SoapBucket>();
-        if (bucket != null && other == bucket.waterZone)
-            bucket.Splash(RubCenter());
+        if (bucket == null || other != bucket.waterZone)
+            return;
+        bucket.Splash(RubCenter());
+        if (withSoap != null)
+        {
+            if (bucket.TakeSoap())
+                soapLoad = 1f;
+            else
+                ShopPopup.Show(RubCenter() + Vector3.up * 0.2f, "No soap in the bucket!\nPour in Bucket Soap", ShopPopup.Red);
+        }
+        dirtiness = 0f;
+        UpdateLooks();
     }
 
     // The tool darkens as it gets dirty, and the foam on it shrinks as the soap runs out.

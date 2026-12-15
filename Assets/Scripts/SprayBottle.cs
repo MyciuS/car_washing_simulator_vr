@@ -20,6 +20,7 @@ public class SprayBottle : MonoBehaviour
     public Transform trigger;
 
     XRGrabInteractable grab;
+    AudioSource hiss;
     float secondsLeft;
     bool triggerHeld;
     Vector3 liquidSize;
@@ -28,13 +29,29 @@ public class SprayBottle : MonoBehaviour
     // How full the bottle is (1 = full, 0 = empty).
     public float Fullness => sprayTime > 0f ? secondsLeft / sprayTime : 0f;
 
+    // Sets how full the bottle is (0..1), when a saved game is loaded.
+    public void SetFullness(float fullness)
+    {
+        secondsLeft = sprayTime * Mathf.Clamp01(fullness);
+    }
+
     void Awake()
     {
         grab = GetComponent<XRGrabInteractable>();
-        grab.activated.AddListener(args => triggerHeld = true);
+        grab.activated.AddListener(args =>
+        {
+            triggerHeld = true;
+            if (secondsLeft <= 0f)
+            {
+                Sfx.Play(Sfx.Lib != null ? Sfx.Lib.empty : null, transform.position, 0.8f);
+                ShopPopup.Show(transform.position + Vector3.up * 0.1f, "Empty - buy a new one", ShopPopup.Red);
+            }
+        });
         grab.deactivated.AddListener(args => triggerHeld = false);
         grab.selectExited.AddListener(args => triggerHeld = false);
         secondsLeft = sprayTime;
+        if (Sfx.Lib != null)
+            hiss = Sfx.Loop(gameObject, Sfx.Lib.sprayBottle, 0.5f);
         if (liquid != null)
             liquidSize = liquid.localScale;
         if (trigger != null)
@@ -51,6 +68,13 @@ public class SprayBottle : MonoBehaviour
             spray.Play();
         else if (!spraying && spray.isPlaying)
             spray.Stop();
+        if (hiss != null)
+        {
+            if (spraying && !hiss.isPlaying)
+                hiss.Play();
+            else if (!spraying && hiss.isPlaying)
+                hiss.Stop();
+        }
 
         if (liquid != null)
         {

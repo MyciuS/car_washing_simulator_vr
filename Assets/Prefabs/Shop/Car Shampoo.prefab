@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 8687018115594746174}
   - component: {fileID: 3044552504629628340}
   - component: {fileID: 4691354347323271544}
+  - component: {fileID: 2853771874593633802}
   m_Layer: 0
   m_Name: Car Shampoo
   m_TagString: Untagged
@@ -231,6 +232,25 @@ MonoBehaviour:
   price: 12
   priceTag: {fileID: 0}
   restockSeconds: 2
+  onBought:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &2853771874593633802
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2522701655209050665}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e833976f44345b46b1e5fada0b05303, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoapRefill
+  product: Car Shampoo
+  refills: 3
+  reach: 0.35
+  levelText: {fileID: 7274300869752962470}
 --- !u!1 &3418262683091790882
 GameObject:
   m_ObjectHideFlags: 0

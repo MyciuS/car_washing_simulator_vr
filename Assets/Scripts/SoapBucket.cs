@@ -15,6 +15,14 @@ public class SoapBucket : MonoBehaviour
     // Splash and bubbles when a tool is dipped in (a child particle system).
     public ParticleSystem splash;
 
+    [Header("Soap")]
+    // How much soap is in the water (1 = full). Every dip of a sponge or brush uses some of it;
+    // pour in a Bucket Soap canister (SoapRefill) to fill it up again.
+    [Range(0f, 1f)] public float soapLeft = 1f;
+    public float soapPerDip = 0.08f;
+    // The foam on the water; it shrinks as the soap runs out.
+    public Transform foam;
+
     [Header("Sloshing")]
     // How much the water leans when the bucket speeds up or slows down.
     public float sloshAmount = 1.5f;
@@ -27,10 +35,43 @@ public class SoapBucket : MonoBehaviour
     // How far the water surface leans sideways, and how fast that lean is changing.
     Vector3 lean;
     Vector3 leanSpeed;
+    Vector3 foamSize;
+
+    public bool HasSoap => soapLeft > 0.001f;
 
     void Start()
     {
         lastPosition = transform.position;
+        if (foam == null && waterSurface != null)
+            foam = waterSurface.Find("Foam");
+        if (foam != null)
+            foamSize = foam.localScale;
+        UpdateFoam();
+    }
+
+    // A tool was dipped in: use some soap. False if there is none left.
+    public bool TakeSoap()
+    {
+        if (!HasSoap)
+            return false;
+        soapLeft = Mathf.Max(0f, soapLeft - soapPerDip);
+        UpdateFoam();
+        return true;
+    }
+
+    // Soap poured in from a canister.
+    public void Refill()
+    {
+        soapLeft = 1f;
+        UpdateFoam();
+    }
+
+    void UpdateFoam()
+    {
+        if (foam == null)
+            return;
+        foam.gameObject.SetActive(soapLeft > 0.001f);
+        foam.localScale = new Vector3(foamSize.x * Mathf.Lerp(0.3f, 1f, soapLeft), foamSize.y, foamSize.z * Mathf.Lerp(0.3f, 1f, soapLeft));
     }
 
     void LateUpdate()
@@ -58,6 +99,8 @@ public class SoapBucket : MonoBehaviour
     // Called by a tool that was just dipped in. Splashes at the water surface above that point.
     public void Splash(Vector3 where)
     {
+        if (Sfx.Lib != null)
+            Sfx.Play(Sfx.Lib.splash, where, 0.8f, Random.Range(0.9f, 1.1f));
         if (splash == null)
             return;
         splash.transform.position = new Vector3(where.x, waterSurface.position.y, where.z);

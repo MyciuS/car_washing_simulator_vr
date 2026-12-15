@@ -46,9 +46,9 @@ public class DirtySurface : MonoBehaviour
     // How shiny clean paint is before and after it is polished with the towel (0 = matte, 1 = mirror).
     public float dullSmoothness = 0.6f;
     public float polishedSmoothness = 0.95f;
-    // Wet paint looks a bit darker and very glossy.
-    public float wetSmoothness = 0.9f;
-    public float wetDarkening = 0.15f;
+    // Wet paint looks darker and very glossy (wet mud goes darker still).
+    public float wetSmoothness = 0.95f;
+    public float wetDarkening = 0.4f;
     // How long water takes to dry on its own, in seconds (the towel dries it right away).
     public float dryingTime = 120f;
 
@@ -65,7 +65,11 @@ public class DirtySurface : MonoBehaviour
     Color[] paintPixels;
     // Where every pixel is on the car in the world, and whether it is on the car at all
     // (parts of a texture can be empty space between the pieces of the model).
+    // Where every pixel is, in the world as the car stood when the game started (see AtStart).
     Vector3[] pixelPosition;
+    // The car's world-to-local matrix at the start: lets a car that has moved since (driven into the
+    // garage) still find its pixels.
+    Matrix4x4 startWorldToLocal, startLocalToWorld;
     bool[] onSurface;
     // Pixels the player can reach with a tool: on the outside of the car and not underneath it.
     // Only these count towards how clean the car is (nobody can scrub the inside of a door panel).
@@ -84,6 +88,8 @@ public class DirtySurface : MonoBehaviour
     // How wet the paint is (0 = dry, 1 = soaking), and how polished (0 = dull, 1 = fully shiny).
     float[] wetness;
     float[] shine;
+    // How much wax is on the paint (0 = none, 1 = fully waxed). Shine Wax puts it on clean paint.
+    float[] waxed;
     // For every pixel, the neighbour pixel just below it on the car, where soap runs to (-1 = none).
     int[] downhill;
     // Pixels at a bottom edge: soap that reaches them drips off onto the ground.
@@ -111,6 +117,8 @@ public class DirtySurface : MonoBehaviour
 
     void Start()
     {
+        startWorldToLocal = transform.worldToLocalMatrix;
+        startLocalToWorld = transform.localToWorldMatrix;
         Mesh mesh = GetComponent<MeshFilter>().sharedMesh;
         Material material = GetComponent<MeshRenderer>().material;
         paintColor = material.GetColor("_BaseColor");
@@ -120,6 +128,9 @@ public class DirtySurface : MonoBehaviour
         if (paintTexture != null)
             paintPixels = ReadTexture(paintTexture);
         FindPixelPositions(mesh);
+        foreach (bool canReach in reachable)
+            if (canReach)
+                PixelCount++;
         FindDownhillPixels();
         MakeStartingDirt(dirtMask != null ? ReadTexture(dirtMask) : null);
         LetPlayerPassThrough();
@@ -143,6 +154,20 @@ public class DirtySurface : MonoBehaviour
             new Vector2(width / pixelsPerMeter / bubbleTileSize, height / pixelsPerMeter / bubbleTileSize));
 
         foamClumps = GetComponent<FoamClumps>();
+    }
+
+    // A new day: the car is dirty again, dry, without soap or shine (the owner drove it around).
+    public void MakeDirtyAgain()
+    {
+        if (looseDirt == null)
+            return; // not set up yet (Start has not run): it starts dirty anyway
+        startingDirt = 0f;
+        soapMoved.Clear();
+        soapMayRun = false;
+        MakeStartingDirt(dirtMask != null ? ReadTexture(dirtMask) : null);
+        if (foamClumps != null)
+            foamClumps.ClearAll();
+        textureChanged = true;
     }
 
     // Picks the texture size from how many meters of the model one full texture covers,
@@ -435,9 +460,10 @@ public class DirtySurface : MonoBehaviour
                 soapAfterRunning[i] -= running;
                 soapMoved.Add(i);
                 // It drips onto the floor just outside the car.
-                Vector3 outward = pixelPosition[i] - carCenter;
+                Vector3 here = NowFromStart(pixelPosition[i]);
+                Vector3 outward = here - NowFromStart(carCenter);
                 outward.y = 0f;
-                WetGround.Splash(pixelPosition[i] + outward.normalized * 0.12f, 0.15f, running * 0.3f, running * 0.5f);
+                WetGround.Splash(here + outward.normalized * 0.12f, 0.15f, running * 0.3f, running * 0.5f);
             }
         }
         if (soapMoved.Count == 0)
@@ -503,6 +529,7 @@ public class DirtySurface : MonoBehaviour
         foamVariation = new float[count];
         wetness = new float[count];
         shine = new float[count];
+        waxed = new float[count];
         foamMaskPixels = new byte[count];
         pixels = new Color32[count];
         float seed = Random.value * 100f;
@@ -581,6 +608,7 @@ public class DirtySurface : MonoBehaviour
         public float soaked;      // soap that has soaked long enough (foam turned brown, ready to rinse)
         public float wet;         // wet paint
         public float shiny;       // polished paint
+        public float waxed;       // waxed paint
     }
 
     public Stats GetStats()
@@ -589,7 +617,7 @@ public class DirtySurface : MonoBehaviour
         if (looseDirt == null)
             return stats;
         float dirtLeft = 0f;
-        int count = 0, soapyPixels = 0, soakedPixels = 0, wetPixels = 0, shinyPixels = 0;
+        int count = 0, soapyPixels = 0, soakedPixels = 0, wetPixels = 0, shinyPixels = 0, waxedPixels = 0;
         for (int i = 0; i < looseDirt.Length; i++)
         {
             if (!reachable[i])
@@ -606,6 +634,8 @@ public class DirtySurface : MonoBehaviour
                 wetPixels++;
             if (shine[i] > 0.3f)
                 shinyPixels++;
+            if (waxed[i] > 0.3f)
+                waxedPixels++;
         }
         if (count == 0)
             return stats;
@@ -614,11 +644,13 @@ public class DirtySurface : MonoBehaviour
         stats.soaked = (float)soakedPixels / count;
         stats.wet = (float)wetPixels / count;
         stats.shiny = (float)shinyPixels / count;
+        stats.waxed = (float)waxedPixels / count;
         return stats;
     }
 
-    // How many pixels this surface has (bigger surfaces count more towards how clean the whole car is).
-    public int PixelCount => width * height;
+    // How many pixels of this surface the player can reach (about its area: bigger surfaces count more
+    // towards how clean the whole car is; a wheel counts much less than the body).
+    public int PixelCount { get; private set; }
 
     // The lowest point of the whole car (all its meshes), used as "the ground" for road dirt.
     float LowestPointOfCar()
@@ -637,11 +669,24 @@ public class DirtySurface : MonoBehaviour
               + Mathf.PerlinNoise(p.x + 51f, p.z + seed)) / 3f * 1.4f - 0.2f;
     }
 
+    // A point in today's world -> the same spot on the car as it stood at the start (where pixelPosition is).
+    Vector3 AtStart(Vector3 worldPoint)
+    {
+        return startLocalToWorld.MultiplyPoint3x4(transform.InverseTransformPoint(worldPoint));
+    }
+
+    // The other way: a spot from the start -> where it is in the world now.
+    Vector3 NowFromStart(Vector3 startPoint)
+    {
+        return transform.TransformPoint(startWorldToLocal.MultiplyPoint3x4(startPoint));
+    }
+
     // Applies a tool (water, soap, sponge...) in a round spot around the point where it hit the car.
     // uv = the hit's place on the texture, point/normal = the hit in the world.
     // strength scales the tool (1 = one full hit; hand tools pass less for a short rub).
     public void Spray(Vector2 uv, Vector3 point, Vector3 normal, CleaningTool tool, float strength = 1f)
     {
+        Vector3 pointAtStart = AtStart(point);
         int centerX = (int)(uv.x * width);
         int centerY = (int)(uv.y * height);
         // Look at the pixels around the hit on the texture; the real distance on the car decides.
@@ -658,7 +703,7 @@ public class DirtySurface : MonoBehaviour
                 int i = py * width + px;
                 if (!onSurface[i])
                     continue;
-                float distance = Vector3.Distance(pixelPosition[i], point) / tool.radius;
+                float distance = Vector3.Distance(pixelPosition[i], pointAtStart) / tool.radius;
                 if (distance > 1f)
                     continue;
 
@@ -692,6 +737,8 @@ public class DirtySurface : MonoBehaviour
                 wetness[i] = Mathf.Clamp01(wetness[i] + (tool.wetnessAdded - tool.drying) * amount);
                 if (tool.polish > 0f && wetness[i] < 0.1f && IsClean(i))
                     shine[i] = Mathf.Min(1f, shine[i] + tool.polish * amount);
+                if (tool.wax > 0f && IsClean(i))
+                    waxed[i] = Mathf.Min(1f, waxed[i] + tool.wax * amount);
 
                 UpdatePixel(i);
             }
@@ -788,11 +835,18 @@ public class DirtySurface : MonoBehaviour
         Color color = Color.Lerp(paint, grimeColor, grime[i] * grimeStrength);
         Color mud = Color.Lerp(lightMudColor, darkMudColor, mudShade[i]);
         color = Color.Lerp(color, mud, looseDirt[i]);
-        color *= 1f - wetDarkening * wetness[i];
 
-        float paintSmoothness = Mathf.Lerp(dullSmoothness, polishedSmoothness, shine[i]);
-        paintSmoothness = Mathf.Lerp(paintSmoothness, Mathf.Max(paintSmoothness, wetSmoothness), wetness[i]);
-        float smoothness = Mathf.Lerp(paintSmoothness, 0.1f, Mathf.Max(looseDirt[i], grime[i] * grimeStrength));
+        // How wet it looks: a quick spray already shows, and it dries off in uneven patches.
+        float wet = Mathf.Clamp01(wetness[i] * 3f - foamVariation[i] * 0.4f);
+        // Water soaks into mud and grime, so they go darker than wet paint does.
+        float dirtCover = Mathf.Max(looseDirt[i], grime[i] * grimeStrength);
+        color *= 1f - wetDarkening * wet * (1f + dirtCover * 0.6f);
+
+        // Polished paint is shiny, and wax makes it a bit glossier too.
+        float paintSmoothness = Mathf.Lerp(dullSmoothness, polishedSmoothness, Mathf.Max(shine[i], waxed[i] * 0.5f));
+        float smoothness = Mathf.Lerp(paintSmoothness, 0.1f, dirtCover);
+        // The film of water on top is glossy, even over mud.
+        smoothness = Mathf.Lerp(smoothness, Mathf.Max(smoothness, wetSmoothness), wet);
 
         // Foam: uneven edges (foamVariation), thin foam still lets a little paint show through.
         float foam = Mathf.Clamp01(soap[i] * 2.5f - foamVariation[i] * 0.6f);

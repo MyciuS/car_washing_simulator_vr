@@ -2477,6 +2477,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SprayHead
   spray: {fileID: 1613662283}
+  tankSeconds: 45
+  refillWith: Car Shampoo
+  foamSound: 1
+  soundPitch: 1
 --- !u!114 &176574177
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12239,6 +12243,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SprayHead
   spray: {fileID: 1190738492}
+  tankSeconds: 0
+  refillWith: 
+  foamSound: 0
+  soundPitch: 1
 --- !u!114 &1020059419
 MonoBehaviour:
   m_ObjectHideFlags: 0

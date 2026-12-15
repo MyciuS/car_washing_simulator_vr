@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52ea1f6355c5f72458fc174e084e3726, type: 3}
+  m_Name: Sound Library
+  m_EditorClassIdentifier: Assembly-CSharp::SoundLibrary
+  waterSpray: {fileID: 8300000, guid: 5d981c387a8b93f42a6f129b00692cf8, type: 3}
+  foamSpray: {fileID: 8300000, guid: dc00d6910bc2cc84087c0ddf28f36251, type: 3}
+  sprayBottle: {fileID: 8300000, guid: 861eb47048232784996d927a14bd8038, type: 3}
+  spongeScrub: {fileID: 8300000, guid: a88b0178bae374c4196e1de16a79e8b1, type: 3}
+  brushScrub: {fileID: 8300000, guid: 5f3f731fd04547841a66f1b8d2dc5d26, type: 3}
+  towelWipe: {fileID: 8300000, guid: 18d08c31465532b4884693c320b8bcc8, type: 3}
+  carEngine: {fileID: 8300000, guid: 1d46ca54956d4de0b3e5211620d5bd8f, type: 3}
+  splash: {fileID: 8300000, guid: c5c9640b3fdaadc49aef299d0ddc67f6, type: 3}
+  click: {fileID: 8300000, guid: 3bce67f97eb63a746b1b44eea8be3b71, type: 3}
+  purchase: {fileID: 8300000, guid: 61cf4d4fab503f940839b537cb332dbd, type: 3}
+  denied: {fileID: 8300000, guid: 9211c3131d0282348b84d50f2077e139, type: 3}
+  money: {fileID: 8300000, guid: d1a588c739f570c478b399b57ff7b185, type: 3}
+  bite: {fileID: 8300000, guid: fe9e21ba99d859d4caeb8f45f3346972, type: 3}
+  sip: {fileID: 8300000, guid: da75faa43ad9e9742aecc7e7fb0c2368, type: 3}
+  refill: {fileID: 8300000, guid: fc3f7e4d8da76394283bb5a7ce9299b4, type: 3}
+  empty: {fileID: 8300000, guid: 0271d0be1bb98e3478c7de92328d1b3b, type: 3}
+  unlock: {fileID: 8300000, guid: 536dc6c80bdaf654fa007dcd95aee273, type: 3}
+  garageDoor: {fileID: 8300000, guid: cb704dce59097374fa1bf12bba820dd1, type: 3}
+  jobAccepted: {fileID: 8300000, guid: 5d939defa4dc98c4da00bb605d6af0e3, type: 3}
